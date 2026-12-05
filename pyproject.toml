@@ -24,9 +24,19 @@ dependencies = [
 dev = ["pytest", "pytest-xdist", "hypothesis", "ruff"]
 track = ["mlflow", "wandb"]
 gpu = ["jax[cuda12]"]
+server = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic>=2",
+    "httpx",
+    "websockets",
+    "orjson",
+    "msgpack",
+]
+analytics = ["polars", "duckdb", "scipy", "networkx", "scikit-learn"]
 
 [tool.setuptools]
-packages = ["contracts", "mocks", "agents", "learning", "experiments"]
+packages = ["contracts", "mocks", "agents", "learning", "experiments", "server", "emergence"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
