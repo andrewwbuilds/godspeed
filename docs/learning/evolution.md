@@ -1,0 +1,271 @@
+# Evolutionary learning framework (`learning/evolution/`)
+
+Genomes, mutation, inheritance regimes, lineage tracking, policy families, diversity metrics and
+evolution-only optimisers for GODSEED's Engineer 2 workstream (brief §9, `inherit()` from §14,
+genome/lineage checkpointing from §18). Everything is generic over an arbitrary Flax params pytree
+and vectorised with `jax.vmap` / `jax.jit`; there are no per-agent Python loops in hot paths. Host
+code is only used for Parquet export.
+
+Out of scope here: physical birth (Engineer 1 decides when a birth happens and which slot the child
+takes), the PPO engine, and the hybrid RL+evolution loop.
+
+## Module map
+
+| module | contents |
+|---|---|
+| `traits.py` | `TraitSpec`, `TraitTable`, the **provisional** trait table |
+| `genome.py` | `Genome` pytree, founder sampling, trait accessors |
+| `mutation.py` | `TraitMutationConfig` (array pytree), `NeuralMutationConfig`, `mutate_traits`, `mutate_params`, `reflect_into` |
+| `inheritance.py` | `InheritanceConfig`, `AgentPolicy`, `BirthInfo`, `LineageRecord`, `Offspring`, `inherit`, `inherit_batch`, `crossover` (disabled) |
+| `lineage.py` | id allocation, `LineageTable` (device column store), `LineageTracker` (extinction), Parquet export |
+| `families.py` | policy-family assignment (shared / per_lineage / independent) |
+| `diversity.py` | trait variance, sampled pairwise param distance, surviving lineages, Shannon diversity of families |
+| `population.py` | `Population`, `init_population`, `reproduce`, `kill`, pending-birth queue |
+| `optimizers.py` | `OpenES`, `TruncationGA`, `evolve` |
+| `checkpoint.py` | `EvolutionState` and Orbax save/restore |
+| `validate.py` | measured validation runs (`python -m learning.evolution.validate toy`) |
+
+## Genome
+
+```python
+@struct.dataclass
+class Genome:
+    traits: Array            # [T] float32, natural units (table below)
+    neural: Any              # params pytree: the agent's BIRTH params (genetic neural init)
+    init_seed: Array         # [2] uint32 raw PRNG key the neural component was last drawn from
+    genome_id: Array         # int32, unique per world, -1 for empty slots
+    parent_genome_id: Array  # int32, -1 for founders
+```
+
+A population is the same struct with a leading `[A]` axis on every leaf (`founder_genomes` builds it
+with `jax.vmap`). Raw `uint32` keys (`jax.random.PRNGKey`) are used throughout so keys can be
+stored, compared and checkpointed as plain arrays.
+
+### Trait table (PROVISIONAL, TO COORDINATE WITH ENGINEER 1)
+
+Engineer 1's simulation is the authority on what each trait physically does. This table fixes only
+the names, units, bounds, defaults and default mutation operators the learning side uses. Values are
+stored in natural units so the simulation reads them directly.
+
+| trait | low | high | default | units | meaning | default mutation |
+|---|---|---|---|---|---|---|
+| `metabolic_efficiency` | 0.5 | 1.5 | 1.0 | dimensionless multiplier | energy extracted per unit of food consumed | gaussian, 0.05 × range |
+| `movement_cost` | 0.5 | 2.0 | 1.0 | dimensionless multiplier | multiplies the sim's base energy cost per cell moved | gaussian, 0.05 × range |
+| `thermal_tolerance` | 2.0 | 20.0 | 8.0 | sim temperature units (half-width) | half-width of the no-damage temperature band | gaussian, 0.05 × range |
+| `perception_radius` | 1.0 | 5.0 | 4.0 | grid cells | perception radius; capped at 5 by the 11×11 egocentric grid | gaussian, 0.05 × range |
+| `reproductive_investment` | 0.1 | 0.9 | 0.5 | fraction of parent energy | energy share transferred to the offspring at birth | gaussian, 0.05 × range |
+| `learning_rate_multiplier` | 0.1 | 10.0 | 1.0 | dimensionless multiplier | multiplies the base optimiser learning rate (Baldwinian knob) | log-normal, σ = 0.1 |
+
+All traits default to reflecting boundaries and per-birth mutation rate 1.0. `TraitTable.replace_spec`
+changes any row; the open coordination items are listed under *Open questions*.
+
+## Mutation
+
+`TraitMutationConfig` is a pytree of per-trait arrays (`distribution`, `scale`, `rate`, `boundary`,
+`low`, `high`), so it is jit/vmap friendly and checkpointed with the state.
+
+| distribution | proposal | `scale` means |
+|---|---|---|
+| gaussian | `x + scale·(high−low)·N(0,1)` | std as a fraction of the trait range |
+| lognormal (multiplicative) | `x · exp(scale·N(0,1))` (requires `low > 0`) | std of the log factor |
+| cauchy (heavy-tailed) | `x + scale·(high−low)·Cauchy(0,1)` | Cauchy scale as a fraction of the range |
+
+Each trait mutates with probability `rate`. Boundaries: **reflect** folds the proposal back into
+`[low, high]` by repeated mirroring (a triangle wave, so arbitrarily large Cauchy jumps still land
+inside); **clip** saturates at the bound. A final clip guarantees bounds under floating point. Extreme
+proposals are clamped before folding (Cauchy draws to ±1e4, log factors to ±80) so results stay
+finite; property tests check bounds and finiteness for scales up to 50 × range.
+
+`NeuralMutationConfig` (static, hashable):
+
+- `sigma`: additive Gaussian std; `rate`: per-parameter perturbation probability.
+- `layer_scales`: ordered `(substring, factor)` rules matched against the `/`-joined leaf path, for
+  example `(("GRUCell", 0.5), ("Dense_0", 0.0))`; first match multiplies `sigma`, unmatched leaves use 1.
+- `reseed_prob`: probability that the whole neural component is replaced with `init_fn(new key)`
+  (re-seeded init) instead of perturbed. The new key is recorded in `Genome.init_seed`.
+
+**Crossover** is stubbed: `crossover(...)` and `InheritanceConfig(crossover=True)` raise
+`NotImplementedError` until asexual inheritance is validated (brief §9).
+
+## Inheritance regimes
+
+```python
+offspring = inherit(parent_genome, parent_policy, inheritance_config, rng, birth=BirthInfo(...))
+# offspring.genome, offspring.params (initial params), offspring.carry (initial recurrent state),
+# offspring.record (LineageRecord)
+```
+
+`parent_policy` is an `AgentPolicy(params=<parent's current learned params>, carry=<parent's
+recurrent state>)`. `birth` carries ids allocated by the caller (`reproduce` does this) and the
+parent's identity fields; it is keyword-only, beyond the brief's four-argument signature.
+
+**Birth params versus learned params.** Every agent has two neural stores that are never mixed:
+`Genome.neural` holds the params it was born with, and `Population.policy_params[family_id]` holds
+the params it acts and learns with. Darwinian inheritance reads only the first.
+
+```mermaid
+flowchart LR
+  PG["parent Genome.neural<br/>(birth params)"] -->|"darwinian: mutate"| OP["offspring initial params<br/>= offspring Genome.neural"]
+  PL["parent policy params<br/>(learned)"] -->|"lamarckian: mutate"| OP
+  R["rng only"] -->|"cultural_control: init_fn(fresh key)"| OP
+```
+
+| regime | offspring initial params | reads parent birth params | reads parent learned params |
+|---|---|---|---|
+| `darwinian` | `mutate(parent_genome.neural)` (or re-seeded) | yes | **never** |
+| `lamarckian` | `mutate(parent_policy.params)` (or re-seeded) | no | yes |
+| `cultural_control` | `init_fn(fresh key)`, no weight copying | no | no |
+
+In every regime the offspring's initial params become its own `Genome.neural`, so under Lamarckian
+inheritance acquired weights become heritable, and under Darwinian inheritance a child's children see
+what it was born with, never what it learned. Traits are inherited and mutated in every regime by
+default; `trait_inheritance="fresh"` samples them uniformly within bounds instead, for a control that
+shares no heritable state at all with the parent.
+
+Recurrent state: the newborn's carry is zeros with the parent's carry structure (contract §StepInfo:
+"recurrent state resets to zeros (or inherited init) on born"). It is never copied.
+
+### Cultural-control versus shared policy updates
+
+Cultural-control is the "inherited weights are not culture" control from brief §11. The newborn's
+weights are a function of the rng alone (a test checks that two completely different parents give
+bit-identical offspring weights under the same key). Any behaviour the newborn later shares with its
+parent must therefore have travelled through the environment: observation, signals or artifacts.
+
+That only holds if each agent owns its weights. With a **shared** or **per-lineage** policy family,
+all members act with one jointly trained parameter set; a newborn that joins such a family acts with
+the family's trained weights from its first tick, and every gradient step from any member changes
+every other member's behaviour. Behaviour then spreads through the shared optimiser, which is weight
+sharing, not social transmission. `validate_regime_family` therefore rejects `cultural_control` with
+any family mode other than `independent`. Conversely, a population trained with a shared policy must
+not be reported as cultural transmission even if behaviour spreads.
+
+## Population, birth bridge and pending births
+
+`Population` holds, per slot `[A]`: `genomes`, `carry`, `alive`, `agent_id`, `generation`,
+`lineage_id`, `family_id`, `birth_tick`; per family `[F]`: `policy_params`; plus id counters, the
+lineage table and the extinction tracker.
+
+`reproduce(pop, BirthRequests(parent_slot, offspring_slot, valid), tick, inheritance_config,
+population_config, rng)` applies a fixed-size batch of births: it allocates agent and genome ids
+(cumsum over the valid mask; ids are never reused), gathers parent genomes and the parent family's
+params, runs `inherit` under `vmap`, assigns families, scatters the offspring into their slots
+(invalid rows are dropped, never written) and appends lineage records. It is jitted with the
+population config static. Process a tick's births **before** reusing the parent's slot.
+
+`PendingBirths` is a fixed-capacity queue for birth requests that arrive before they can be
+materialised (`enqueue_births` reports overflow; `flush_births` applies and clears). It is part of the
+checkpoint.
+
+## Lineage tracking
+
+Founders get agent ids `0..n-1` and lineage ids equal to their slot, so a lineage is the clade of
+one founder and `max_lineages >= num_founders`. Each birth record holds: `agent_id`, `parent_id`,
+`genome_id`, `parent_genome_id`, `birth_tick`, `family_id`, `generation` (parent + 1), `lineage_id`,
+`slot`, `world_id`, `regime` and `reseeded`.
+
+- `LineageTable` is a preallocated device column store with a write cursor; rows beyond capacity are
+  counted in `dropped` rather than silently lost.
+- `update_lineages` / `kill` recount alive members per lineage with `segment_sum` and return the
+  lineages that went extinct at this tick; `extinct_tick` records when.
+- `write_lineage_parquet` exports the filled rows as a contract **BirthEvent** table
+  (`contracts.schemas.BIRTH_EVENT_SCHEMA`: `schema_version`, `world_id` int32, `tick` int64,
+  `parent_id` int64 nullable, `offspring_id` int64, `parent_genome_id` int64 nullable,
+  `offspring_slot` int32) followed by extra columns `offspring_genome_id`, `family_id`, `generation`,
+  `lineage_id`, `regime`, `reseeded` and `trait_<name>` for every trait. It is written through
+  `contracts.schemas.write_table`, which validates the contract columns. Founders appear with null
+  parent fields and `regime = "founder"`.
+
+## Policy families
+
+`family_id[slot]` indexes `policy_params`. Pure array functions:
+
+| mode | founders | newborn |
+|---|---|---|
+| `shared` | all family 0 | family 0 |
+| `per_lineage` | family = lineage | parent's family; founds a new family if the L2 distance from its initial params to the family's params exceeds `family_threshold` and capacity remains (the new family starts from the newborn's params) |
+| `independent` | family = slot (F = A) | family = own slot; the slot's params are overwritten with the offspring's initial params |
+
+`family_threshold = inf` (default) disables founding. Family ids are not recycled yet.
+
+## Diversity metrics
+
+`diversity_metrics(traits, params, alive, lineage_id, family_id, rng, max_lineages, max_families,
+sample_size)` returns alive count, per-trait variance over alive agents, mean pairwise L2 parameter
+distance over a random sample of alive agents (NaN with fewer than 2 alive), surviving lineages,
+surviving families, Shannon entropy of the family distribution (nats) and its exponential (effective
+number of families). All are masked fixed-shape computations, usable inside `jit`.
+
+## Evolution-only optimisers
+
+Both strategies flatten the params pytree once and return candidates as a batched pytree
+`[N, ...]`, so a fitness function can `vmap` a policy over them. The caller supplies
+`fitness_fn(batched_params, rng) -> [N]` (higher is better), typically an environment rollout.
+
+- `OpenES(template, pop_size, sigma, learning_rate, weight_decay)`: antithetic Gaussian sampling,
+  centred-rank fitness shaping, Adam on the mean (Salimans et al., 2017).
+- `TruncationGA(template, pop_size, num_elites, sigma)`: truncation selection with elitism; elites are
+  re-evaluated every generation, which guards against noisy-fitness lucky draws (Such et al., 2017).
+- `evolve(strategy, fitness_fn, params0, rng, num_generations)` runs ask/evaluate/tell in one jitted
+  `lax.scan` and returns the final state plus per-generation mean and max fitness.
+
+### Measured: toy objective
+
+Command (CPU, 4 vCPU, JAX 0.12.1):
+
+```bash
+python -m learning.evolution.validate toy --seeds 0 1 2 3 4 --generations 300 --pop-size 64
+```
+
+Task: evolve a 2×32 tanh MLP (1,153 params) to regress `y = sin(3x)` on 64 points in [−1, 1];
+fitness is −MSE. Each method gets 300 × 64 = 19,200 fitness evaluations per seed. Random search
+reports the best of 19,200 fresh random initialisations; ES/GA report the final mean or top elite.
+
+| method | final MSE, mean ± sd over 5 seeds | min | max |
+|---|---|---|---|
+| OpenES (σ = 0.05, lr = 0.03) | 0.0041 ± 0.0016 | 0.0027 | 0.0068 |
+| TruncationGA (8 elites, σ = 0.03) | 0.0018 ± 0.0006 | 0.0013 | 0.0024 |
+| random search (same budget) | 0.0528 ± 0.0043 | 0.0477 | 0.0592 |
+
+Initial MSE of the seed's starting params ranged 0.125–1.235. Each ES/GA run took about 0.5–0.65 s
+of wall-clock after compilation. Hyperparameters were not tuned. This validates the optimiser
+plumbing on a toy objective only; it says nothing about agent behaviour.
+
+### Mock food collection
+
+Pending: `mocks/` has not landed on `eng2/learning` yet. The comparison against a random baseline
+(≥3 seeds) will be added here, with its command, when it does.
+
+## Checkpointing
+
+`EvolutionState(population, trait_mutation, pending, rng, tick)` holds genomes (birth params),
+learned/family params, recurrent state, identities and counters, lineage table and extinction
+tracker, trait mutation config, pending births, RNG and tick. `save_evolution_state(path, state,
+static_config_dict(inheritance_config, population_config))` writes it with Orbax plus a JSON file for
+static configuration (regime, neural mutation rules, family mode, sizes). `restore_evolution_state`
+restores against a template; `configs_from_static` rebuilds the configs (the caller passes `init_fn`
+again, since it is code). A test checks that a restored state continues bit-identically to the
+uninterrupted one on CPU.
+
+## Tests
+
+`pytest tests/learning/evolution -q` covers: trait bounds under every distribution/boundary combination
+(Hypothesis property tests, including extreme scales), reflection correctness, mutation statistics
+against config (Gaussian std, log-normal log-std, Cauchy median |Δ|, per-trait rates, clip vs
+reflect mass at the bound), per-layer neural scaling, sparse neural mutation, re-seeding, Darwinian
+never copying learned params (distinct birth vs learned params, output invariant to learned params),
+Lamarckian copying them, cultural-control sharing nothing (output invariant to the parent, ~0
+correlation), recurrent reset, lineage records, unique ids over many generations, extinction
+detection, BirthEvent-compatible Parquet, family modes, pending-birth queue, diversity metrics vs
+brute force, ES/GA convergence and reproducibility, and the Orbax round-trip. Tests use small
+stand-in MLP and GRU params (`tests/learning/evolution/standins.py`), not the production controller.
+
+## Open questions
+
+- **Engineer 1:** trait bounds, units and the mapping of each trait to sim physics; whether
+  `perception_radius` is continuous or rounded; whether REPRODUCE stays a sim rule; who allocates
+  `agent_id` (the learning side allocates ids by default; sim-assigned ids can be passed as
+  `BirthRequests.offspring_agent_id`).
+- Family-id recycling for long runs in `per_lineage` mode, and a sensible `family_threshold` scale
+  (depends on the production controller's parameter count).
+- Crossover design (uniform vs layer-wise) once asexual inheritance is validated.
