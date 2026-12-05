@@ -1,0 +1,181 @@
+"""Named task presets for the mock gridworld (see mocks/README.md for what each tests)."""
+
+from __future__ import annotations
+
+import dataclasses
+
+from mocks.config import MockEnvConfig
+from mocks.gridworld import MockGridWorld
+
+FIXTURE_DECAY = 1.0 / 64.0
+
+
+def _fixture_schedule(num_slots: int) -> tuple[float, ...]:
+    """Slot i starts with energy for exactly 8 * (i + 1) ticks (exact binary fractions)."""
+    return tuple(FIXTURE_DECAY * 8 * (i + 1) for i in range(num_slots))
+
+
+TASKS: dict[str, MockEnvConfig] = {
+    "food_collection": MockEnvConfig(
+        task="food_collection",
+        height=16,
+        width=16,
+        initial_food=24,
+        max_food=24,
+        food_spawn_attempts=2,
+        food_spawn_prob=0.5,
+    ),
+    "obstacle_navigation": MockEnvConfig(
+        task="obstacle_navigation",
+        height=16,
+        width=16,
+        wall_density=0.25,
+        initial_food=10,
+        max_food=10,
+        food_spawn_attempts=1,
+        food_spawn_prob=0.5,
+    ),
+    "partial_observability": MockEnvConfig(
+        task="partial_observability",
+        height=16,
+        width=16,
+        initial_food=12,
+        max_food=12,
+        food_spawn_attempts=1,
+        food_spawn_prob=0.2,
+        food_visible_prob=0.2,
+    ),
+    "delayed_reward": MockEnvConfig(
+        task="delayed_reward",
+        height=16,
+        width=16,
+        initial_energy=0.8,
+        energy_decay=0.005,
+        food_delay=10,
+        initial_food=24,
+        max_food=24,
+    ),
+    "multi_agent": MockEnvConfig(
+        task="multi_agent",
+        height=10,
+        width=10,
+        initial_food=4,
+        max_food=4,
+        food_spawn_attempts=1,
+        food_spawn_prob=0.3,
+        enable_inventory_actions=True,
+        enable_attack=True,
+        comm_enabled=True,
+    ),
+    "information_sharing": MockEnvConfig(
+        task="information_sharing",
+        height=11,
+        width=11,
+        num_slots=4,
+        initial_agents=4,
+        max_steps=128,
+        initial_energy=0.8,
+        energy_decay=0.004,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+        info_roles=True,
+        patch_radius=1,
+        patch_rival=False,
+        patch_duration=32,
+        comm_enabled=True,
+        comm_range=10,
+        comm_cost=0.005,
+    ),
+    "information_sharing_rival": MockEnvConfig(
+        task="information_sharing_rival",
+        height=11,
+        width=11,
+        num_slots=4,
+        initial_agents=4,
+        max_steps=128,
+        initial_energy=0.8,
+        energy_decay=0.004,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+        info_roles=True,
+        patch_radius=0,
+        patch_rival=True,
+        patch_duration=32,
+        comm_enabled=True,
+        comm_range=10,
+        comm_cost=0.005,
+    ),
+    "cue_memory": MockEnvConfig(
+        task="cue_memory",
+        height=5,
+        width=9,
+        num_slots=1,
+        initial_agents=1,
+        cue_memory=True,
+        cue_delay=16,
+        max_steps=32,
+        initial_energy=0.5,
+        energy_decay=0.005,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+    ),
+    "reproduction": MockEnvConfig(
+        task="reproduction",
+        height=16,
+        width=16,
+        num_slots=32,
+        initial_agents=8,
+        initial_food=40,
+        max_food=40,
+        food_spawn_attempts=4,
+        food_spawn_prob=0.5,
+        reproduction=True,
+        reproduce_threshold=0.9,
+        reproduce_cost=0.5,
+        offspring_energy=0.4,
+    ),
+    "slot_reuse_fixture": MockEnvConfig(
+        task="slot_reuse_fixture",
+        height=8,
+        width=8,
+        num_slots=6,
+        initial_agents=4,
+        max_steps=64,
+        energy_decay=FIXTURE_DECAY,
+        initial_energy_schedule=_fixture_schedule(6),
+        birth_energy=FIXTURE_DECAY * 12,
+        birth_interval=5,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+    ),
+}
+
+
+PLAN_TASKS: dict[str, tuple[str, ...]] = {
+    "M0": ("slot_reuse_fixture", "mocks.fixtures"),
+    "M1": ("food_collection", "partial_observability", "multi_agent"),
+    "M2": ("cue_memory",),
+    "M3": ("obstacle_navigation",),
+    "M4": ("delayed_reward",),
+    "M5": ("information_sharing", "information_sharing_rival"),
+    "M6": ("reproduction",),
+}
+
+
+def make_config(task: str, **overrides) -> MockEnvConfig:
+    if task not in TASKS:
+        raise KeyError(f"unknown task {task!r}; choose from {sorted(TASKS)}")
+    cfg = TASKS[task]
+    if task == "cue_memory" and "cue_delay" in overrides and "max_steps" not in overrides:
+        overrides["max_steps"] = overrides["cue_delay"] + 16
+    if "num_slots" in overrides and task == "slot_reuse_fixture":
+        overrides.setdefault("initial_energy_schedule", _fixture_schedule(overrides["num_slots"]))
+    return dataclasses.replace(cfg, **overrides)
+
+
+def make_env(task: str, **overrides) -> MockGridWorld:
+    return MockGridWorld(make_config(task, **overrides))
