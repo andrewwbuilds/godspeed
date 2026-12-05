@@ -210,6 +210,17 @@ def test_lineage_table_overflow_is_counted():
     assert int(pop.alive.sum()) == 7
 
 
+def test_sim_assigned_agent_ids_pass_through():
+    cfg, pop, inh = setup()
+    req = requests([0, 1], [6, 7])
+    sim_ids = jnp.zeros(A, jnp.int32).at[:2].set(jnp.array([40, 41]))
+    pop, off = reproduce(
+        pop, req.replace(offspring_agent_id=sim_ids), 1, inh, cfg, jax.random.PRNGKey(0)
+    )
+    np.testing.assert_array_equal(pop.agent_id[6:8], [40, 41])
+    assert int(pop.counters.next_agent_id) == 42
+
+
 def test_pending_births_queue():
     cfg, pop, inh = setup()
     q = PendingBirths.empty(4)
@@ -223,3 +234,29 @@ def test_pending_births_queue():
     assert int(q.valid.sum()) == 0
     assert np.asarray(pop.alive[6:10]).all()
     np.testing.assert_array_equal(pop.birth_tick[6:10], [2, 2, 3, 3])
+
+
+def test_population_ops_vmap_over_worlds():
+    w = 3
+    cfg = PopulationConfig(num_slots=A, max_lineages=A, max_families=A, lineage_capacity=64)
+    inh = make_config("darwinian", gru_init)
+    keys = jax.random.split(jax.random.PRNGKey(0), w)
+    pops = jax.vmap(lambda k: init_population(k, cfg, gru_init, gru_carry(), num_founders=4))(keys)
+    reqs = jax.tree_util.tree_map(lambda x: jnp.stack([x] * w), requests([0, 1], [6, 7]))
+    step = jax.vmap(lambda p, r, k: reproduce(p, r, 1, inh, cfg, k)[0])
+    new = step(pops, reqs, jax.random.split(jax.random.PRNGKey(1), w))
+    assert new.alive.shape == (w, A) and int(new.alive.sum()) == 3 * 6
+    np.testing.assert_array_equal(new.agent_id[:, 6:8], [[4, 5]] * 3)
+    t = new.genomes.traits[:, 6]
+    assert not np.allclose(t[0], t[1])
+    single = reproduce(
+        jax.tree_util.tree_map(lambda x: x[1], pops),
+        requests([0, 1], [6, 7]),
+        1,
+        inh,
+        cfg,
+        jax.random.split(jax.random.PRNGKey(1), w)[1],
+    )[0]
+    np.testing.assert_allclose(single.genomes.traits, new.genomes.traits[1], rtol=1e-6)
+    killed, ext = jax.vmap(kill, in_axes=(0, 0, None))(new, new.alive & (jnp.arange(A) < 1), 2)
+    assert ext.shape == (w, A) and int(killed.alive.sum()) == 3 * 5

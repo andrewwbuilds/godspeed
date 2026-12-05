@@ -100,9 +100,16 @@ class Population:
 
 @struct.dataclass
 class BirthRequests:
+    """A fixed-size batch of births [R].
+
+    offspring_agent_id: ids assigned by the simulation (StepInfo.agent_id of the newborn); when
+    None, the learning side allocates fresh ids from its counter.
+    """
+
     parent_slot: jax.Array
     offspring_slot: jax.Array
     valid: jax.Array
+    offspring_agent_id: jax.Array | None = None
 
 
 def _gather(tree, idx):
@@ -217,7 +224,11 @@ def reproduce(
     f = config.num_policies
     valid = requests.valid.astype(jnp.bool_)
     ps, os_ = requests.parent_slot, requests.offspring_slot
-    agent_ids, next_agent = allocate_ids(pop.counters.next_agent_id, valid)
+    if requests.offspring_agent_id is None:
+        agent_ids, next_agent = allocate_ids(pop.counters.next_agent_id, valid)
+    else:
+        agent_ids = jnp.where(valid, requests.offspring_agent_id, -1).astype(jnp.int32)
+        next_agent = jnp.maximum(pop.counters.next_agent_id, agent_ids.max() + 1)
     genome_ids, next_genome = allocate_ids(pop.counters.next_genome_id, valid)
     tick = jnp.broadcast_to(jnp.asarray(tick, jnp.int32), valid.shape)
 
@@ -337,8 +348,6 @@ def flush_births(
     config: PopulationConfig,
     rng: jax.Array,
 ) -> tuple[Population, PendingBirths, Offspring]:
-    requests = BirthRequests(
-        parent_slot=queue.parent_slot, offspring_slot=queue.offspring_slot, valid=queue.valid
-    )
+    requests = BirthRequests(queue.parent_slot, queue.offspring_slot, queue.valid)
     new_pop, off = reproduce(pop, requests, queue.tick, inheritance_config, config, rng)
     return new_pop, PendingBirths.empty(queue.valid.shape[0]), off
