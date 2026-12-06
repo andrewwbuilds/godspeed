@@ -1,0 +1,174 @@
+{
+  "criterion": "4.5",
+  "regimes": {
+    "darwinian": {
+      "trait_mean_timeavg": {
+        "mean": 1.1933164179325104,
+        "sd": 0.09005948471094184
+      },
+      "trait_sd_final": {
+        "mean": 0.10338417142629623,
+        "sd": 0.04709877126330489
+      },
+      "alive_frac": {
+        "mean": 0.9866927087306976,
+        "sd": 0.008600992692690535
+      },
+      "births": {
+        "mean": 67.25,
+        "sd": 10.143347573656342
+      },
+      "deaths": {
+        "mean": 59.3,
+        "sd": 10.124722218411724
+      },
+      "food_per_slot": {
+        "mean": 0.011304166680201889,
+        "sd": 0.00037629403030088284
+      },
+      "mean_lifetime": {
+        "mean": 517.4658630371093,
+        "sd": 66.53825544530783
+      },
+      "generations_max": {
+        "mean": 6.05,
+        "sd": 1.3592277219068187
+      },
+      "learned_birth_param_distance": {
+        "mean": 0.8340409278869629,
+        "sd": 0.12668828349030067
+      },
+      "birth_to_parent_birth_distance": {
+        "mean": 0.015892774565145373,
+        "sd": 0.0005862093701201371
+      },
+      "birth_to_parent_learned_distance": {
+        "mean": 0.5953562214970589,
+        "sd": 0.0741554272651897
+      }
+    },
+    "lamarckian": {
+      "trait_mean_timeavg": {
+        "mean": 1.1781583994626998,
+        "sd": 0.1314722538540711
+      },
+      "trait_sd_final": {
+        "mean": 0.08127678772434592,
+        "sd": 0.040351406087851496
+      },
+      "alive_frac": {
+        "mean": 0.9884968787431717,
+        "sd": 0.007144395856753312
+      },
+      "births": {
+        "mean": 55.35,
+        "sd": 10.692403845721506
+      },
+      "deaths": {
+        "mean": 47.35,
+        "sd": 10.692403845721506
+      },
+      "food_per_slot": {
+        "mean": 0.011951041640713811,
+        "sd": 0.0003575375592014629
+      },
+      "mean_lifetime": {
+        "mean": 598.5574356079102,
+        "sd": 91.16074899412206
+      },
+      "generations_max": {
+        "mean": 6.0,
+        "sd": 1.51657508881031
+      },
+      "learned_birth_param_distance": {
+        "mean": 0.8843703210353852,
+        "sd": 0.13698438631941884
+      },
+      "birth_to_parent_birth_distance": {
+        "mean": 0.5566168308258057,
+        "sd": 0.046397848927889146
+      },
+      "birth_to_parent_learned_distance": {
+        "mean": 0.01597986393608153,
+        "sd": 0.0005335685983241535
+      }
+    },
+    "cultural_control": {
+      "trait_mean_timeavg": {
+        "mean": 1.1953134477138518,
+        "sd": 0.08555985409129817
+      },
+      "trait_sd_final": {
+        "mean": 0.13043675646185876,
+        "sd": 0.0633962652098817
+      },
+      "alive_frac": {
+        "mean": 0.9853885352611542,
+        "sd": 0.014555708161926818
+      },
+      "births": {
+        "mean": 66.15,
+        "sd": 9.461897272746095
+      },
+      "deaths": {
+        "mean": 58.15,
+        "sd": 9.461897272746096
+      },
+      "food_per_slot": {
+        "mean": 0.01127291671000421,
+        "sd": 0.0003685145075964925
+      },
+      "mean_lifetime": {
+        "mean": 514.0476135253906,
+        "sd": 59.34778947276173
+      },
+      "generations_max": {
+        "mean": 5.9,
+        "sd": 1.5459624833740306
+      },
+      "learned_birth_param_distance": {
+        "mean": 0.8288547903299331,
+        "sd": 0.11456576563754337
+      },
+      "birth_to_parent_birth_distance": {
+        "mean": 0.11174330674111843,
+        "sd": 0.0051214558587926685
+      },
+      "birth_to_parent_learned_distance": {
+        "mean": 0.6325597703456879,
+        "sd": 0.08597375270277678
+      }
+    }
+  },
+  "adapt_period": 8,
+  "ticks": 3000,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "worlds_per_seed": 4,
+  "world": {
+    "energy_decay": 0.0025,
+    "food_energy": 0.25,
+    "reproduce_threshold": 0.7,
+    "reproduce_cost": 0.3,
+    "offspring_energy": 0.3,
+    "initial_agents": 8,
+    "initial_energy": 0.6,
+    "max_energy": 1.0,
+    "num_slots": 16,
+    "max_lineages": 64,
+    "lineage_capacity": 20000
+  },
+  "food": {
+    "food": 22,
+    "spawn_attempts": 2,
+    "spawn_prob": 0.1
+  },
+  "command": "python -m experiments.learning.evolution_selection --criterion 45 --seeds 0 1 2 3 4",
+  "wall_s": 45.3,
+  "data_label": "MEASURED on mocks/ M6-style world, not the production simulation"
+}
