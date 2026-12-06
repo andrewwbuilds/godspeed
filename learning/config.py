@@ -24,6 +24,8 @@ class RewardConfig:
 
 @dataclasses.dataclass(frozen=True)
 class PPOConfig:
+    """``num_slots`` must equal the environment's slot count A."""
+
     num_worlds: int = 16
     num_slots: int = 8
     rollout_len: int = 128
@@ -79,3 +81,10 @@ class TrainConfig:
 
     def replace(self, **kwargs) -> TrainConfig:
         return dataclasses.replace(self, **kwargs)
+
+    @classmethod
+    def from_yaml(cls, path: str) -> TrainConfig:
+        import yaml
+
+        with open(path) as f:
+            return cls.from_dict(yaml.safe_load(f) or {})
