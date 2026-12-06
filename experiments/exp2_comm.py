@@ -204,10 +204,10 @@ CONTRAST_SCHEMA = {
 
 
 # ------------------------------------------------------------------ environment / eval fns
-def make_env_for(arm: str) -> MockGridWorld:
+def make_env_for(arm: str, task: str = TASK) -> MockGridWorld:
     a = get_arm(arm)
     cfg = dataclasses.replace(
-        make_config(TASK),
+        make_config(task),
         comm_enabled=a.comm_mode != "silent",
         oracle_messages=a.oracle_messages,
     )
@@ -374,8 +374,9 @@ def episode_stats_rows(stats: list[EpisodeStats], run_id: str, arm: str) -> list
 
 # ------------------------------------------------------------------ one run
 def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodeProtocol,
-            out: str, train_fn, fns, interventions: bool, rollout_len: int = 64) -> dict:
-    env = make_env_for(arm)
+            out: str, train_fn, fns, interventions: bool, rollout_len: int = 64,
+            task: str = TASK) -> dict:
+    env = make_env_for(arm, task)
     cfg = train_config(arm, num_worlds=worlds, num_slots=env.cfg.num_slots,
                        rollout_len=rollout_len, seq_len=32, total_updates=updates,
                        num_epochs=1, num_minibatches=2)
@@ -430,6 +431,11 @@ def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodePro
                                   metric=metric, value=float(metrics[metric][step]),
                                   data_label=DATA_LABEL))
     write_table(curve, os.path.join(root, "training_curve.parquet"), TRAINING_CURVE_SCHEMA)
+    with open(os.path.join(root, "config.json"), "w") as f:
+        json.dump({"task": task, "arm": arm, "seed": seed, "updates": updates,
+                   "worlds": worlds, "rollout_len": rollout_len,
+                   "episodes": protocol.episodes, "horizon": protocol.horizon,
+                   "config": cfg.to_dict()}, f, indent=1, sort_keys=True)
     write_table([{
         "schema_version": "0.1.0", "run_id": run_id, "arm": arm, "seed": seed,
         "config_hash": config_hash(cfg.to_dict()), "git_sha": git_sha(),
@@ -772,6 +778,7 @@ def main() -> None:
     p.add_argument("--episodes", type=int, default=32)
     p.add_argument("--horizon", type=int, default=128)
     p.add_argument("--interventions", action="store_true")
+    p.add_argument("--task", default=TASK)
     p.add_argument("--out", default="benchmarks/learning/results/exp2")
     c = sub.add_parser("compact")
     c.add_argument("--out", default="benchmarks/learning/results/exp2")
@@ -789,7 +796,7 @@ def main() -> None:
     protocol = EpisodeProtocol(episodes=args.episodes, horizon=args.horizon)
     os.makedirs(args.out, exist_ok=True)
     for arm in args.arms:
-        env = make_env_for(arm)
+        env = make_env_for(arm, args.task)
         cfg = train_config(arm, num_worlds=args.worlds, num_slots=env.cfg.num_slots,
                            rollout_len=args.rollout_len, seq_len=32,
                            total_updates=args.updates, num_epochs=1, num_minibatches=2)
@@ -805,7 +812,7 @@ def main() -> None:
                 continue
             info = run_one(arm, seed, args.updates, args.worlds, protocol, args.out,
                            train_fn, fns, interventions=bool(args.interventions),
-                           rollout_len=args.rollout_len)
+                           rollout_len=args.rollout_len, task=args.task)
             print(json.dumps(info), flush=True)
 
 

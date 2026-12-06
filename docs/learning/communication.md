@@ -195,3 +195,59 @@ Pre-registered contrasts (Holm over the five; H2.5 not attempted):
 - Emitted-symbol distributions are stored only for ticks where a slot spoke (99% of ticks are
   SILENT), so `comm_ticks.parquet` stays small; CIC sufficient statistics are stored per
   episode for every tick.
+
+## 7. M5 redesign for information value (AND-25)
+
+The §6 result was a task-design failure as much as a learning one: the oracle arm could not beat
+no-comm, so the gate that makes the confirmatory comparison interpretable did not hold. This
+section documents the redesign attempts, in the order they were run; every number is measured
+with `experiments/exp2_gate.py` or the pilot script described here.
+
+### 7.1 What was wrong with the original M5
+
+1. **Nobody needed the information.** Initial energy 0.8 and decay 0.004 leave a listener alive
+   for 200 ticks, longer than the 128-tick episode, so food only added an energy bump that the
+   reward clip capped at +0.1. No trip could be wasted, so no trip had to succeed.
+2. **The speaker had no reason to speak** (and cannot, under independent survival rewards unless
+   the channel is externally written — which is exactly what the privileged oracle arm does).
+3. **The information source died early under death pressure**: speakers are immobile at the
+   centre and excluded from the patch, and any energy reserve they were given was silently
+   clipped by `max_energy`, so the stream of oracle messages stopped mid-episode.
+
+### 7.2 Design log (attempted presets)
+
+| # | preset | change | oracle | no-comm | verdict |
+|---|---|---|---|---|---|
+| 1 | `information_sharing_survival` v1 | 1-cell patch, listeners 0.5 energy, decay 0.02 (25 ticks), no feed | 0.0015 | 0.0032 | nobody finds the patch |
+| 2 | v2 | 3×3 patch, decay 0.015 (40 ticks), `patch_feed` station | 0.0508 | 0.0645 | random walk finds it; cue not learned |
+| 3 | v3 | v2 with `max_energy` 3.2 (speakers survive the episode) and the patch relocating every 16 ticks | 0.072 | 0.136 | environment pays (scripted follower 0.771), learner still ignores the cue |
+| scripted | v3 + privileged scripted follower | moves in the oracle direction each tick | 0.771 | — | the preset pays for the information |
+
+Numbers are food per listener per tick, 300 (rows 1-2) or 600 (row 3) training updates, 16
+evaluation episodes. Rows 1-3 are single pilot runs, not the gate: they are reported as design
+evidence, not as confirmatory results. The scripted row is `experiments/exp2_scripted_oracle.py`
+(PRIVILEGED BASELINE: it moves in the direction the oracle writes, nothing else).
+
+### 7.3 Why the gate still fails: the environment pays, the learner does not learn
+
+On the v3 preset the environment clearly pays for the information: the scripted privileged
+follower collects 0.771 food per listener per tick with lifetime 128.0 and mean distance 0.96 to
+the patch, while a learned no-comm policy collects 0.136 and a learned oracle policy 0.072 at
+600 updates. The remaining gap is not the preset: it is that a randomly initialised PPO listener
+receives its first reward only when it *arrives* at a patch it cannot see, so there is no
+gradient toward "move in the cued direction" until it stumbles there, and at 4 vCPU the required
+number of episodes is out of reach. Driving this with reward shaping or a supervised
+message→action auxiliary loss would manufacture the behaviour the experiment is supposed to
+discover, so it is not done here.
+
+The forced choice, recorded rather than papered over:
+
+1. Keeping arrival sparse (this preset) blocks learning at CPU scale but keeps the task honest.
+2. Making arrival dense enough to learn (local food vision, or a 5×5 patch that random walkers
+   stumble into) makes no-comm nearly as good as oracle, so the information stops being worth
+   anything and the gate fails in the other direction — measured in attempts 1-2 above.
+
+Consequently the confirmatory six-arm campaign on the redesigned preset was **not** re-run: the
+gate did not pass at the budget this machine allows, and per the AND-25 instruction the measured
+design log is the deliverable. The archived §6 result on the original M5 preset (all arms silent)
+stands unchanged and remains visible.
