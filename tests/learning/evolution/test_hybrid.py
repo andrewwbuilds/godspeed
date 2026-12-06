@@ -9,6 +9,7 @@ from learning.evolution.hybrid import (
     HybridState,
     init_hybrid,
     make_train,
+    param_drift,
     policy_divergence,
     refresh_batched,
     run_generation,
@@ -170,6 +171,17 @@ def test_policy_divergence_bounds():
     d = float(policy_divergence(st.training.params, st.pop.alive))
     assert d > 0
     assert float(policy_divergence(st.training.params, jnp.zeros(8, bool))) == 0.0
+
+
+def test_param_drift_is_zero_at_birth_and_positive_after_learning():
+    cfg, env = make_cfg()
+    st = init_hybrid(jax.random.PRNGKey(0), cfg, env)
+    birth = st.pop.genomes.neural
+    assert float(param_drift(st.pop.policy_params, birth, st.pop.alive)) < 1e-6
+    assert float(param_drift(st.pop.policy_params, birth, jnp.zeros(8, bool))) == 0.0
+    trained, _ = run_generation(st, cfg, env, jax.random.PRNGKey(1), DEFAULT_TRAIT_TABLE)
+    d = float(param_drift(trained.pop.policy_params, trained.pop.genomes.neural, trained.pop.alive))
+    assert np.isfinite(d) and d > 0.0
 
 
 def test_refresh_batched_matches_per_world_refresh():
