@@ -38,7 +38,10 @@ def build(n_events: int, data_dir: str, seed: int) -> dict:
     return {"source": src, "rows": bundle.events.height, "generate_s": gen_s, "write_s": write_s}
 
 
-def measure(src: dict) -> dict:
+def measure(src: dict, max_full_rows: int = 3_000_000) -> dict:
+    """Time read-only queries and analyses. Above ``max_full_rows`` the expensive
+    permutation-based domain detectors are skipped (documented machine limit) and only the query
+    layer plus the communication detector are measured."""
     import polars as pl
 
     from emergence import communication, features, pipeline
@@ -49,7 +52,12 @@ def measure(src: dict) -> dict:
 
     def timed(name, fn):
         t = time.perf_counter()
-        r = fn()
+        try:
+            r = fn()
+        except (MemoryError, RuntimeError) as e:  # incl. AnalysisTooLarge: documented limits
+            out[name] = float("nan")
+            out[f"{name}__failed"] = f"{type(e).__name__}: {e}"[:160]
+            return None
         out[name] = time.perf_counter() - t
         return r
 
@@ -86,7 +94,8 @@ def measure(src: dict) -> dict:
             m = __import__(f"emergence.{mod}", fromlist=["DETECTORS"])
         except ModuleNotFoundError:
             continue
-        for det in getattr(m, "DETECTORS", ()):
+        dets = getattr(m, "DETECTORS", ())
+        for det in dets.values() if isinstance(dets, dict) else dets:
             fresh = EventStore.from_source(src)
             timed(f"{mod}.{det.__name__}", lambda d=det, s=fresh: d(s))
     fresh = EventStore.from_source(src)
@@ -181,7 +190,14 @@ def to_markdown(meta: dict, rows: list[dict]) -> str:
         cells = []
         for r in ok:
             v = r.get(k)
-            cells.append("" if v is None else (f"{v:,}" if isinstance(v, int) else f"{v:.3f}"))
+            if v is None:
+                cells.append("")
+            elif isinstance(v, bool | int):
+                cells.append(f"{v:,}")
+            elif isinstance(v, float):
+                cells.append("failed" if v != v else f"{v:.3f}")
+            else:
+                cells.append(str(v).replace("|", "/"))
         lines.append(f"| {k} | " + " | ".join(cells) + " |")
     for r in rows:
         if "error" in r:

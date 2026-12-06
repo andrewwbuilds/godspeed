@@ -121,7 +121,8 @@ def test_pipeline_survives_failing_detector():
     finally:
         del sys.modules["emergence._boom_test"]
     assert any("broken analysis" in v for v in res.skipped.values())
-    assert len(res.findings) == 3
+    kinds = {f.kind for f in res.findings}
+    assert {"candidate_signaling_protocol", "sequential_dependence"} <= kinds
 
 
 def test_composite_uses_transparent_weights():

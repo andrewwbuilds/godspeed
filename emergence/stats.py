@@ -361,3 +361,96 @@ def gini(values) -> float:
         return 0.0
     n = v.size
     return float((2 * np.arange(1, n + 1) - n - 1).dot(v) / (n * v.sum()))
+
+
+# ---------------------------------------------------------------------------------------------
+# time-series nulls (autocorrelation-preserving)
+def circular_shift_indices(
+    n: int, n_perm: int, rng: np.random.Generator, min_frac: float = 0.1
+) -> np.ndarray:
+    """[n_perm, n] indices of circular shifts by k in [min_frac*n, (1-min_frac)*n).
+
+    Preserves the series' autocorrelation exactly (it is a rotation of the sequence), so it is the
+    correct exchangeability null for autocorrelated event series (messages, contexts, positions).
+    """
+    lo = max(1, int(round(min_frac * n)))
+    hi = max(lo + 1, int(round((1 - min_frac) * n)))
+    shifts = rng.integers(lo, hi, n_perm)
+    base = np.arange(n, dtype=np.int64)
+    return (base[None, :] + shifts[:, None]) % n
+
+
+def block_permutation_indices(
+    n: int, n_perm: int, rng: np.random.Generator, block: int
+) -> np.ndarray:
+    """[n_perm, n] indices from permuting contiguous blocks of length ``block``.
+
+    Choose ``block`` at several autocorrelation times (see :func:`integrated_autocorr_time`) so
+    within-block dependence survives the null.
+    """
+    block = max(1, min(int(block), n))
+    nb = int(np.ceil(n / block))
+    blocks = [np.arange(i * block, min(n, (i + 1) * block)) for i in range(nb)]
+    out = np.empty((n_perm, n), dtype=np.int64)
+    for r in range(n_perm):
+        order = rng.permutation(nb)
+        out[r] = np.concatenate([blocks[i] for i in order])[:n]
+    return out
+
+
+def integrated_autocorr_time(values, max_lag: int | None = None) -> float:
+    """Integrated autocorrelation time of a discrete or numeric series (Sokal's window).
+
+    Returns 1.0 for an independent series; values near the mean run length for a persistent chain.
+    """
+    v = np.asarray(values)
+    n = v.size
+    if n < 3:
+        return 1.0
+    codes, _ = encode(v)
+    x = codes.astype(np.float64) if np.issubdtype(v.dtype, np.number) else codes.astype(np.float64)
+    x = x - x.mean()
+    var = float(x.dot(x) / n)
+    if var <= 0:
+        return 1.0
+    max_lag = max_lag or min(n // 4, 1000)
+    tau = 1.0
+    for k in range(1, max_lag):
+        rho = float(x[:-k].dot(x[k:]) / (n * var))
+        if rho <= 0:
+            break
+        tau += 2.0 * rho
+    return float(tau)
+
+
+def holm(pvalues: Sequence[float]) -> list[float]:
+    """Holm step-down adjusted p-values (familywise error control over a fixed test family)."""
+    p = np.asarray(pvalues, dtype=np.float64)
+    m = p.size
+    if m == 0:
+        return []
+    order = np.argsort(p)
+    adj = np.empty(m, dtype=np.float64)
+    running = 0.0
+    for rank, idx in enumerate(order, start=1):
+        val = min(1.0, (m - rank + 1) * p[idx])
+        running = max(running, val)
+        adj[idx] = running
+    return [float(x) for x in adj]
+
+
+def by_adjust(pvalues: Sequence[float]) -> list[float]:
+    """Benjamini-Yekutieli adjusted p-values (FDR under arbitrary dependence)."""
+    p = np.asarray(pvalues, dtype=np.float64)
+    m = p.size
+    if m == 0:
+        return []
+    c = float(np.sum(1.0 / np.arange(1, m + 1)))
+    order = np.argsort(p)
+    adj = np.empty(m, dtype=np.float64)
+    running = 1.0
+    for rank in range(m, 0, -1):
+        idx = order[rank - 1]
+        running = min(running, p[idx] * m * c / rank)
+        adj[idx] = min(1.0, running)
+    return [float(x) for x in adj]

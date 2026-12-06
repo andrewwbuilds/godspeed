@@ -78,6 +78,53 @@ and in the Parquet metadata:
 the same reader path as production. `calibration.py` provides the
 `CalibrationCase` + `run_case` count how often a detector fires over independent fixtures.
 
+## Autocorrelation, nulls and cue measures (GODS-9 findings)
+
+The three methodological findings from the research thread are implemented here and covered by
+SYNTHETIC fixtures:
+
+1. **The i.i.d. time permutation is invalid on autocorrelated event series.**
+   `communication.detect_sequential_dependence` takes `null="circular"` (default), `"block"` or
+   `"iid"`; the statistic is I(s_t; s_t+1) averaged over senders, and the sequence-preserving nulls
+   re-compute it on contiguous windows at non-wrapping circular shifts (or whole blocks of
+   4 × the integrated autocorrelation time), so the observed window is one of the surrogate family.
+   Measured on independent persistent Markov chains (`mocks/analytics_fixtures/persistence.py`,
+   mean run length 10 and 50, 4 worlds/fixture, n_perm 99): the i.i.d. shuffle fires at
+   p ≤ 1/1001 in every world (FPR ≈ 1.0, exactly the reported failure) while the circular and
+   block nulls give FPR 0.133 / 0.142 (stay 0.9) and 0.083 (stay 0.98) over 120 fixtures — far
+   from calibrated at alpha = 0.05, and reported as such: every such finding carries the limitation
+   "liberal on strongly persistent series … read the p-value as a screening value, and the
+   effective sample is the number of independent windows, not the number of ticks".
+   `communication.temporal_dependence` reports both nulls side by side and flags
+   `autocorrelation_sensitive` when they disagree (methods.md §A2.2).
+2. **One-step CIC is bounded by speaker entropy and is not CIC.** `communication.cue_measures`
+   returns, per world and in aggregate, `speaker_entropy_bits` (the ceiling), `routine_symbol_share`,
+   `listening_mi_bits` (IC), `cic_one_step_bits` (from logged events this estimator equals IC; the
+   counterfactual CIC over all 17 symbols needs the frozen policy and is flagged
+   `requires_policy_reevaluation`), `cic_given_own_context_bits`, and the undersampling gate
+   (`n_samples`, `n_cells`, `samples_per_cell`; nothing is reported below 1 sample/cell).
+   All three are shown together in `analyze("communications", ...).result.cue`.
+3. **Community detection uses Leiden, not networkx's dispatch stub.**
+   `social.detect_communities` calls `leidenalg.find_partition` on a `python-igraph` graph
+   (connected communities guaranteed), falling back to networkx Louvain only if igraph/leidenalg
+   are missing; `social.community_method()` reports which one ran. `python-igraph` and `leidenalg`
+   are added to the `analytics` extra for this reason.
+
+## Known limits (measured, not projected)
+
+- The exposure-matched social nulls build a dense `[ticks, agents, 2]` position grid;
+  `social.MAX_GRID_CELLS = 4e7` makes them raise `AnalysisTooLarge`, which the API reports as
+  `status: "unavailable"` with the reason instead of exhausting memory. Measured
+  ([benchmarks.md](benchmarks.md)) on a 9.43M-row SYNTHETIC store with 457k ticks × 14.9k agents,
+  `communities`, `assortativity` and `reciprocal_exchange` are therefore unavailable and the rest
+  still run.
+- Permutation nulls dominate cost: the whole detector suite takes 3.3 s at 1e5 rows, 38 s at 0.9M
+  rows and 485 s at 9.4M rows (of which `culture.detect_social_transmission` 416 s). The query
+  layer (Polars/DuckDB counts, histograms, agent lookups) stays at 2–62 ms across the same range.
+  Serve analytics from a worker with caching, not on the request path.
+- Fisher combination across worlds assumes independent worlds; forks of one checkpoint are not
+  independent and are analyzed as one timeline.
+
 ## Running
 
 ```bash

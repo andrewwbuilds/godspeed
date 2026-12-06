@@ -113,6 +113,13 @@ def analyze(kind: str, source: Mapping[str, Any]) -> dict[str, Any]:
         return _envelope(kind, source, "error", error={"code": "store", "message": str(e)})
     except TypeError as e:
         return _envelope(kind, source, "error", error={"code": "bad_params", "message": str(e)})
+    except Exception as e:  # noqa: BLE001 - the endpoint must answer, never raise
+        code = getattr(e, "__class__", type(e)).__name__
+        if code == "AnalysisTooLarge":
+            return _envelope(kind, source, "unavailable", reason=str(e))
+        return _envelope(
+            kind, source, "error", error={"code": "analysis_failed", "message": f"{code}: {e}"}
+        )
     return _envelope(
         kind, source, "ok", data_label=label, elapsed_s=time.perf_counter() - t0, **body
     )

@@ -97,9 +97,18 @@ is the simulation/learning side's job; results come back through
 
 **`communications`**: `symbols` (per-world frequencies and entropy), `conditional`
 (p(symbol | context), modal symbol per context), `sender_receiver_graph` (edges with counts),
-`response_latency` (vs baseline), `temporal` (bigram MI test), `cross_population` (JSD and
-convention agreement between worlds), `findings` (symbol-context association, information beyond
-the receiver's own observation, candidate signaling protocol).
+`response_latency` (vs baseline), `temporal` (bigram MI under the circular-shift **and** the
+Exp 2 i.i.d. null, with an `autocorrelation_sensitive` flag), `cue` (speaker entropy ceiling,
+listening MI, one-step CIC, CIC given the receiver's own context, undersampling gate),
+`cross_population` (JSD and convention agreement between worlds), `findings` (sequential
+dependence, symbol-context association, information beyond the receiver's own observation,
+candidate signaling protocol).
+
+`cue` is the only place CIC appears, and it is never shown without `speaker_entropy_bits`:
+one-step CIC from logged events equals listening MI and is bounded above by speaker entropy, so a
+population that always uses one symbol scores ~0 while listening perfectly.
+`requires_policy_reevaluation: true` marks the counterfactual CIC over all 17 symbols, which the
+learning harness computes on frozen policies.
 
 **`communities`**, **`technologies`**, **`genealogy`**: see the module docstrings of
 `emergence/social.py`, `emergence/technology.py` and `emergence/genealogy.py`; the shapes are

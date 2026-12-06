@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 FIXTURE_MODULES = (
     "communication",
+    "persistence",
     "social",
     "economic",
     "technology",

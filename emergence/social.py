@@ -140,6 +140,16 @@ class PositionGrid:
         return np.where(self.agents[i] == ids, i, -1)
 
 
+class AnalysisTooLarge(RuntimeError):
+    """The store's time × agent extent exceeds what a dense exposure grid can hold.
+
+    Raised instead of exhausting memory; the API reports the analysis as unavailable.
+    """
+
+
+MAX_GRID_CELLS = 40_000_000  # ~0.6 GB for the [ticks, agents, 2] float64 position grid
+
+
 def position_grids(
     store: EventStore, *, max_stale: int = 5, every: int = 1
 ) -> dict[int, PositionGrid]:
@@ -155,6 +165,12 @@ def position_grids(
         agents = np.unique(a)
         ti = np.searchsorted(ticks, t)
         ai = np.searchsorted(agents, a)
+        if ticks.size * agents.size > MAX_GRID_CELLS:
+            raise AnalysisTooLarge(
+                f"exposure grid needs {ticks.size} ticks x {agents.size} agents "
+                f"({ticks.size * agents.size:,} cells > {MAX_GRID_CELLS:,}); analyze a shorter "
+                "tick window, or a branch with fewer agents"
+            )
         xy = np.full((ticks.size, agents.size, 2), np.nan)
         xy[ti, ai, 0] = df["row"].to_numpy()
         xy[ti, ai, 1] = df["col"].to_numpy()
@@ -427,15 +443,72 @@ def undirected(g: nx.Graph, weight: str = "weight") -> nx.Graph:
 # ---------------------------------------------------------------------------------------------
 # descriptive metrics
 def detect_communities(
-    g: nx.Graph, *, seed: int = 0, resolution: float = 1.0, weight: str = "weight"
+    g: nx.Graph,
+    *,
+    seed: int = 0,
+    resolution: float = 1.0,
+    weight: str = "weight",
+    method: str = "leiden",
 ) -> dict[int, int]:
-    """Louvain partition {agent_id: community} (largest community = 0; deterministic in seed)."""
+    """Community partition {agent_id: community} (largest community = 0; deterministic in seed).
+
+    Default is Leiden (python-igraph + leidenalg), which guarantees connected communities
+    (Traag, Waltman & van Eck 2019) -- a disconnected "community" drawn on the map would be a
+    visible error. Louvain (networkx) is the fallback when igraph/leidenalg are unavailable and
+    is reported as ``method="louvain"`` by :func:`community_method`.
+    """
     h = undirected(g, weight)
     if h.number_of_edges() == 0:
         return {n: i for i, n in enumerate(sorted(h.nodes))}
+    if method == "leiden":
+        part = _leiden(h, seed=seed, resolution=resolution, weight=weight)
+        if part is not None:
+            return _relabel(part)
     comms = nx.community.louvain_communities(h, weight=weight, resolution=resolution, seed=seed)
-    comms = sorted(comms, key=lambda c: (-len(c), min(c)))
-    return {n: i for i, c in enumerate(comms) for n in c}
+    return _relabel({n: i for i, c in enumerate(comms) for n in c})
+
+
+def community_method() -> str:
+    """Which algorithm :func:`detect_communities` uses on this machine."""
+    try:
+        import igraph  # noqa: F401
+        import leidenalg  # noqa: F401
+
+        return "leiden"
+    except ImportError:
+        return "louvain"
+
+
+def _relabel(part: Mapping[Any, int]) -> dict[int, int]:
+    groups: dict[int, list] = {}
+    for n, c in part.items():
+        groups.setdefault(c, []).append(n)
+    order = sorted(groups.values(), key=lambda c: (-len(c), min(c)))
+    return {n: i for i, c in enumerate(order) for n in c}
+
+
+def _leiden(g: nx.Graph, *, seed: int, resolution: float, weight: str) -> dict[Any, int] | None:
+    try:
+        import igraph as ig
+        import leidenalg
+    except ImportError:  # pragma: no cover - optional dependency
+        return None
+    nodes = sorted(g.nodes)
+    index = {n: i for i, n in enumerate(nodes)}
+    edges = [(index[u], index[v]) for u, v in g.edges if u != v]
+    if not edges:
+        return None
+    w = [float(g.edges[u, v].get(weight, 1.0)) for u, v in g.edges if u != v]
+    graph = ig.Graph(n=len(nodes), edges=edges, directed=False)
+    graph.es["weight"] = w
+    part = leidenalg.find_partition(
+        graph,
+        leidenalg.RBConfigurationVertexPartition,
+        weights=w,
+        resolution_parameter=resolution,
+        seed=int(seed),
+    )
+    return {nodes[i]: int(c) for i, c in enumerate(part.membership)}
 
 
 def modularity(g: nx.Graph, partition: Mapping[int, int], weight: str = "weight") -> float | None:
@@ -1017,6 +1090,7 @@ def detect_modularity(
     kinds: Sequence[str] = INTERACTION_KINDS,
     null: str = "configuration",
     min_interactions: int = 20,
+    max_agents: int = 800,
 ) -> Finding | None:
     """Is the interaction graph more modular than a random graph with the same strengths?
 
@@ -1041,6 +1115,8 @@ def detect_modularity(
             continue
         ids, s, d = _dense(df)
         n = ids.size
+        if n > max_agents:  # O(n^3) per permutation: skip rather than stall the endpoint
+            continue
         wo = count_matrices(s, d, n, symmetric=True)
         q = float(spectral_modularity(wo)[0])
         if null == "configuration":

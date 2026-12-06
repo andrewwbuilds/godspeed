@@ -90,7 +90,13 @@ def test_descriptive_statistics_and_json():
         assert [int(modal[str(c)]) for c in range(4)] == t["mapping"]
     lat = sm["response_latency"]
     assert lat["median_latency"] < lat["median_baseline_latency"]
-    assert sm["temporal"]["p_value"] > 0.001  # no sequential structure was planted
+    # no sequential structure was planted: the calibrated (circular) null does not fire
+    assert sm["temporal"]["circular_null"]["outcome"] == "not_detected"
+    assert sm["temporal"]["mean_autocorrelation_time"] >= 1.0
+    cue = sm["cue"]
+    assert cue["status"] == "ok" and cue["requires_policy_reevaluation"] is True
+    assert cue["aggregate"]["speaker_entropy_bits"] > 0
+    json.dumps(cue, allow_nan=False)
     names = {f["kind"]: f for f in sm["findings"]}
     assert names["candidate_signaling_protocol"]["outcome"] == "detected"
     assert names["candidate_signaling_protocol"]["evidence_level"] == "statistical_pattern"

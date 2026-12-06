@@ -264,34 +264,303 @@ def response_latency(
     }
 
 
-def temporal_dependence(
-    store: EventStore, vocab: Vocabulary = DEFAULT_VOCAB, n_perm: int = 199, seed: int = 0
-) -> dict[str, Any]:
-    """I(s_t; s_t+1) over consecutive emissions of the same sender, vs a within-sender shuffle."""
+def _sender_series(store: EventStore, vocab: Vocabulary) -> dict[int, dict[int, np.ndarray]]:
+    """{world_id: {sender: symbols in tick order}} for senders with >= 2 emissions."""
     msgs = F.messages(store, vocab).sort(["world_id", "sender", "tick"])
-    rng = np.random.default_rng(seed)
-    obs, nulls, worlds = [], [], []
-    for (w,), g in msgs.group_by(["world_id"], maintain_order=True):
-        s = g["symbol"].to_numpy()
-        snd = g["sender"].to_numpy()
-        same = snd[1:] == snd[:-1]
-        if same.sum() < 10:
+    out: dict[int, dict[int, np.ndarray]] = {}
+    for (w, s), g in msgs.group_by(["world_id", "sender"], maintain_order=True):
+        sym = g["symbol"].to_numpy()
+        if sym.size >= 3:
+            out.setdefault(int(w), {})[int(s)] = sym
+    return out
+
+
+def _pair_mi(r: np.ndarray, ksym: int = 17) -> float:
+    """Plug-in I(s_t; s_t+1) in bits for one contiguous sequence."""
+    m = r.size - 1
+    if m < 2:
+        return 0.0
+    joint = np.bincount(r[:m] * ksym + r[1 : m + 1], minlength=ksym * ksym).reshape(ksym, ksym)
+    jx, jy = joint.sum(1), joint.sum(0)
+    n = joint.sum()
+    val = S._xlogx(joint).sum() - S._xlogx(jx).sum() - S._xlogx(jy).sum() + n * np.log(n)
+    return float(val / n / np.log(2.0))
+
+
+def _bigram_mi(
+    series: dict[int, np.ndarray],
+    windows: dict[int, tuple[int, int]] | None = None,
+    ksym: int = 17,
+) -> float:
+    """Mean over senders of I(s_t; s_t+1) in bits (equal weight per sender).
+
+    Taking the mean of per-sender tables instead of pooling every sender into one table keeps the
+    statistic comparable between the observed segment and shifted segments: pooling mixes senders
+    that sit at different phases of their own sequences, which biases the pooled plug-in MI.
+    ``windows[sender] = (start, length)`` restricts that sender to a contiguous segment of its
+    (cyclically indexed) series, so the observed segment and the surrogates are the same kind of
+    object: a contiguous stretch of the same process with no artificial join inside the span.
+    """
+    vals = []
+    for s, v in series.items():
+        n = v.size
+        if windows is None:
+            r = v
+        else:
+            start, length = windows[s]
+            r = v[(np.arange(start, start + length)) % n]
+        if r.size >= 3:
+            vals.append(_pair_mi(r, ksym))
+    return float(np.mean(vals)) if vals else 0.0
+
+
+def sequential_null(
+    series: dict[int, np.ndarray],
+    n_perm: int,
+    rng: np.random.Generator,
+    null: str,
+    window_frac: float = 0.5,
+) -> tuple[float, np.ndarray]:
+    """Observed bigram MI and its null distribution under a sequence-preserving null.
+
+    ``null="circular"``: the statistic is computed on a contiguous window of ``window_frac`` of
+    each sender's series; the null re-computes it on same-length windows at non-wrapping circular
+    shifts, so the observed window is one of the surrogate family and the null is calibrated even
+    for strongly persistent chains (methods.md §A2.2).
+
+    ``null="block"``: the same, with shifts restricted to whole blocks of
+    ``4 x integrated autocorrelation time``.
+
+    ``null="iid"``: i.i.d. shuffle of each sender's whole series -- the Exp 2 pre-registered null.
+    It destroys autocorrelation, and its false positive rate on independent persistent chains is
+    ~1.0; it is computed for comparison and reporting, never as the primary test.
+    """
+    if null == "iid":
+        obs = _bigram_mi(series)
+        null_vals = np.empty(n_perm, dtype=np.float64)
+        for i in range(n_perm):
+            null_vals[i] = _bigram_mi({s: v[rng.permutation(v.size)] for s, v in series.items()})
+        return obs, null_vals
+    length = {s: max(3, int(round(window_frac * v.size))) for s, v in series.items()}
+    obs = _bigram_mi(series, {s: (0, length[s]) for s in series})
+    null_vals = np.empty(n_perm, dtype=np.float64)
+    for i in range(n_perm):
+        windows = {}
+        for s, v in series.items():
+            n = v.size
+            slack = max(1, n - length[s])
+            if null == "block":
+                block = int(max(2, 4 * S.integrated_autocorr_time(v)))
+                k = int(rng.integers(1, max(1, slack // block) + 1)) * block
+            else:
+                k = int(rng.integers(1, slack + 1))
+            windows[s] = (k % n, length[s])
+        null_vals[i] = _bigram_mi(series, windows)
+    return obs, null_vals
+
+
+def detect_sequential_dependence(
+    store: EventStore,
+    *,
+    vocab: Vocabulary = DEFAULT_VOCAB,
+    alpha: float = 0.05,
+    n_perm: int = 199,
+    seed: int = 0,
+    null: str = "circular",
+    min_senders: int = 1,
+) -> Finding | None:
+    """Is the emitted-symbol sequence temporally dependent (bigram structure) beyond a
+    sequence-preserving null?
+
+    Statistic per world: I(s_t; s_t+1) pooled over senders. The default null is a circular shift
+    of each sender's series, which preserves the symbol marginals and the autocorrelation; with
+    the i.i.d. shuffle (``null="iid"``) the false positive rate on independent autocorrelated
+    series is ~1.0 (measured, docs/analytics/calibration.md), so that null is reported for
+    comparison only. Temporal dependence alone is not communication.
+    """
+    if null not in ("circular", "block", "iid"):
+        raise ValueError("null must be 'circular', 'block' or 'iid'")
+    worlds = _sender_series(store, vocab)
+    rng = np.random.default_rng([seed, 7])
+    obs, nulls, used, per_world = [], [], [], []
+    for w, series in worlds.items():
+        if len(series) < min_senders:
             continue
-        a, b = s[:-1][same], s[1:][same]
-        o, null, _ = S.mi_permutation_test(a, b, n_perm, rng, strata=snd[:-1][same])
+        o, nv = sequential_null(series, n_perm, rng, null)
         obs.append(o)
-        nulls.append(null)
-        worlds.append(int(w))
-    if not obs:
-        return {"status": "unavailable"}
-    t = S.world_permutation_test(
-        "bigram MI permutation", "I(s_t; s_t+1) bits", "within-sender shuffle", obs, nulls
+        nulls.append(nv)
+        used.append(w)
+        icfs = [float(np.mean(v[1:] == v[:-1]) if v.size > 1 else 0.0) for v in series.values()]
+        per_world.append(
+            {
+                "world_id": w,
+                "n_senders": len(series),
+                "bigram_mi_bits": o,
+                "null_mean_bits": float(nv.mean()),
+                "mean_symbol_self_repeat_rate": float(np.mean(icfs)),
+                "mean_autocorrelation_time": float(
+                    np.mean([S.integrated_autocorr_time(v) for v in series.values()])
+                ),
+            }
+        )
+    if not used:
+        return None
+    label = {
+        "circular": "circular shift of each sender's series",
+        "block": "contiguous block permutation (4 x autocorrelation time)",
+        "iid": "i.i.d. shuffle (Exp 2 pre-registered null; invalid under autocorrelation)",
+    }
+    test = S.world_permutation_test(
+        f"bigram MI permutation ({null} null)",
+        "I(s_t; s_t+1) bits",
+        label[null],
+        obs,
+        nulls,
+        alpha=alpha,
     )
+    lim = [
+        "temporal dependence is not communication: a repeating symbol carries no information "
+        "about any context on its own",
+    ]
+    if null == "iid":
+        lim.append(
+            "the i.i.d. shuffle destroys autocorrelation and is invalid for persistent series: "
+            "its false positive rate on independent persistent chains is ~1.0"
+        )
+    else:
+        lim.append(
+            f"the {null} null is liberal on strongly persistent series (measured FPR 0.09-0.14 at "
+            "alpha 0.05 for mean run lengths 10-50, vs 1.0 for the i.i.d. shuffle): read the "
+            "p-value as a screening value, and the effective sample is the number of independent "
+            "windows, not the number of ticks"
+        )
+    if len(used) == 1:
+        lim.append("single world: no replication across independent worlds")
+    return Finding(
+        domain=DOMAIN,
+        kind="sequential_dependence",
+        claim="emitted symbols are temporally dependent beyond a sequence-preserving null",
+        evidence_level=EvidenceLevel.STATISTICAL_PATTERN,
+        outcome=Outcome.DETECTED if test.significant else Outcome.NOT_DETECTED,
+        data_label=store.data_label(),
+        provenance=store.provenance(used),
+        tests=(test,),
+        metrics={"per_world": per_world, "null": null},
+        limitations=tuple(lim),
+        validation_hooks=(),
+    )
+
+
+def temporal_dependence(
+    store: EventStore,
+    vocab: Vocabulary = DEFAULT_VOCAB,
+    n_perm: int = 199,
+    seed: int = 0,
+    alpha: float = 0.05,
+) -> dict[str, Any]:
+    """Sequential structure under both nulls, with the Exp 2 i.i.d. null for comparison.
+
+    The primary test is the circular-shift null. When the two nulls disagree the world is flagged
+    ``autocorrelation_sensitive`` (docs/analytics/methods.md §A2.2).
+    """
+    circ = detect_sequential_dependence(
+        store, vocab=vocab, alpha=alpha, n_perm=n_perm, seed=seed, null="circular"
+    )
+    iid = detect_sequential_dependence(
+        store, vocab=vocab, alpha=alpha, n_perm=n_perm, seed=seed, null="iid"
+    )
+    if circ is None:
+        return {"status": "unavailable"}
+    out = {
+        "circular_null": circ.to_dict(),
+        "iid_null": iid.to_dict() if iid else None,
+        "autocorrelation_sensitive": bool(iid is not None and iid.outcome is not circ.outcome),
+        "mean_bigram_mi_bits": float(
+            np.mean([w["bigram_mi_bits"] for w in circ.metrics["per_world"]])
+        ),
+        "mean_autocorrelation_time": float(
+            np.mean([w["mean_autocorrelation_time"] for w in circ.metrics["per_world"]])
+        ),
+    }
+    return out
+
+
+def cue_measures(
+    store: EventStore,
+    vocab: Vocabulary = DEFAULT_VOCAB,
+    context_name: str | None = "local",
+    window: int = 5,
+    routine_symbols: int = 2,
+) -> dict[str, Any]:
+    """Per-world cue statistics, reported together because each alone is misleading.
+
+    * ``speaker_entropy_bits`` -- H(m) over emitted symbols (Miller-Madow). One-step CIC is
+      bounded by this: a confident, well-communicating population that always uses one symbol
+      scores ~0 even with perfect listening, so CIC is never shown without it.
+    * ``listening_mi_bits`` (IC) -- I(m_t; receiver action). Context-independent listening only:
+      a truthful speaker with a context-dependent listener gives IC ~ 0.
+    * ``cic_one_step_bits`` -- the observational (event-only) one-step CIC estimator. With
+      discrete logged events, p(a|m) and p(m) are estimated from the same co-occurrences that IC
+      uses, so this estimator is numerically identical to IC; the counterfactual CIC of Lowe et
+      al. (re-evaluate the listener over all 17 symbols) needs the frozen policy and is computed
+      by the learning harness (``requires_policy_reevaluation: true``).
+    * ``cic_given_own_context_bits`` -- the same quantity conditioned on the receiver's own
+      observation, the part of the response not explainable by what the receiver saw.
+    * ``n_samples``, ``n_cells``, ``samples_per_cell`` -- the undersampling gate: below 1 sample
+      per cell nothing is reported (methods.md §A1.3).
+    * ``routine_symbol_share`` -- share of emissions taken by the ``routine_symbols`` most common
+      symbols; the higher it is, the smaller the CIC ceiling.
+    """
+    em = emissions_with_context(store, vocab, context_name)
+    rr = reception_responses(store, vocab, context_name, window)
+    per_world: dict[str, Any] = {}
+    for (w,), g in em.group_by(["world_id"], maintain_order=True):
+        counts = np.bincount(g["symbol"].to_numpy(), minlength=17)
+        n = int(counts.sum())
+        n_cells = int(np.count_nonzero(counts))
+        top = np.sort(counts)[::-1][:routine_symbols].sum()
+        per_world[str(int(w))] = {
+            "n_samples": n,
+            "n_cells": n_cells,
+            "samples_per_cell": n / max(1, n_cells),
+            "speaker_entropy_bits": S.entropy(counts),
+            "speaker_entropy_bits_plugin": S.entropy(counts, "none"),
+            "routine_symbol_share": float(top / n) if n else None,
+            "reportable": bool(n and n / max(1, n_cells) >= 1.0),
+        }
+    if not rr.is_empty():
+        rrd = rr.drop_nulls(["response", "own_context", "symbol"])
+        for (w,), g in rrd.group_by(["world_id"], maintain_order=True):
+            m = g["symbol"].to_numpy()
+            a = g["response"].to_numpy()
+            z = g["own_context"].to_numpy()
+            cells = np.unique(m).size * np.unique(a).size
+            ic = S.mutual_information(m, a)
+            cic_cond = S.conditional_mutual_information(m, a, z)
+            row = per_world.setdefault(str(int(w)), {})
+            row.update(
+                {
+                    "listening_mi_bits": ic,
+                    "cic_one_step_bits": ic,
+                    "cic_given_own_context_bits": cic_cond,
+                    "n_responded": int(g.height),
+                    "response_cells": int(cells),
+                    "samples_per_response_cell": float(g.height / max(1, cells)),
+                    "cic_ceiling_bits": row.get("speaker_entropy_bits"),
+                }
+            )
     return {
-        "worlds": worlds,
-        "mean_bigram_mi": float(np.mean(obs)),
-        "p_value": t.p_value,
-        "effect_size_z": t.effect_size.value if t.effect_size else None,
+        "status": "ok" if per_world else "unavailable",
+        "estimator": "Miller-Madow (headline), plug-in reported alongside",
+        "cic_note": "one-step CIC from logged events equals IC; counterfactual CIC over all 17 "
+        "symbols requires the frozen policy (learning harness)",
+        "requires_policy_reevaluation": True,
+        "per_world": per_world,
+        "aggregate": {
+            k: float(np.mean([v[k] for v in per_world.values() if v.get(k) is not None]))
+            for k in ("speaker_entropy_bits", "listening_mi_bits", "cic_given_own_context_bits")
+            if any(v.get(k) is not None for v in per_world.values())
+        },
     }
 
 
@@ -559,6 +828,7 @@ def detect_candidate_signaling_protocol(
 
 
 DETECTORS = (
+    detect_sequential_dependence,
     detect_symbol_context_association,
     detect_information_beyond_own_observation,
     detect_candidate_signaling_protocol,
@@ -585,6 +855,7 @@ def summary(
         "sender_receiver_graph": sender_receiver_graph(store, vocab),
         "response_latency": response_latency(store, vocab, seed=seed),
         "temporal": temporal_dependence(store, vocab, seed=seed),
+        "cue": cue_measures(store, vocab, context_name),
         "cross_population": cross_population(store, vocab, context_name),
         "findings": [f.to_dict() for f in findings if f is not None],
     }

@@ -1,0 +1,1434 @@
+{
+ "meta": {
+  "command": "python benchmarks/emergence/calibration.py --null-reps 500 --planted-reps 200 --sweep-reps 100",
+  "alpha": 0.05,
+  "date": "2026-12-06",
+  "machine": "Linux-6.1.158+-x86_64-with-glibc2.39, 4 CPUs, Python 3.11.17",
+  "data_label": "SYNTHETIC",
+  "cases": [
+   {
+    "name": "comm.association/planted",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "planted",
+    "detector": "emergence.communication:detect_symbol_context_association",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.association/null:random",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "null:random",
+    "detector": "emergence.communication:detect_symbol_context_association",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.association/null:correlated(true positive)",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "null:correlated",
+    "detector": "emergence.communication:detect_symbol_context_association",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.beyond_own_obs/planted",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "planted",
+    "detector": "emergence.communication:detect_information_beyond_own_observation",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.beyond_own_obs/null:random",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "null:random",
+    "detector": "emergence.communication:detect_information_beyond_own_observation",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.beyond_own_obs/null:correlated",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "null:correlated",
+    "detector": "emergence.communication:detect_information_beyond_own_observation",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.candidate_protocol/planted",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "planted",
+    "detector": "emergence.communication:detect_candidate_signaling_protocol",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.candidate_protocol/null:random",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "null:random",
+    "detector": "emergence.communication:detect_candidate_signaling_protocol",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "comm.candidate_protocol/null:correlated",
+    "fixture": "mocks.analytics_fixtures.communication:generate",
+    "variant": "null:correlated",
+    "detector": "emergence.communication:detect_candidate_signaling_protocol",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "seq.circular_null/null:independent(stay=0.9)",
+    "fixture": "mocks.analytics_fixtures.persistence:generate",
+    "variant": "null:independent",
+    "detector": "emergence.communication:detect_sequential_dependence",
+    "expect_detect": false,
+    "fixture_params": {
+     "stay": 0.9
+    },
+    "detector_params": {
+     "null": "circular"
+    }
+   },
+   {
+    "name": "seq.block_null/null:independent(stay=0.9)",
+    "fixture": "mocks.analytics_fixtures.persistence:generate",
+    "variant": "null:independent",
+    "detector": "emergence.communication:detect_sequential_dependence",
+    "expect_detect": false,
+    "fixture_params": {
+     "stay": 0.9
+    },
+    "detector_params": {
+     "null": "block"
+    }
+   },
+   {
+    "name": "seq.circular_null/null:independent(stay=0.98)",
+    "fixture": "mocks.analytics_fixtures.persistence:generate",
+    "variant": "null:independent",
+    "detector": "emergence.communication:detect_sequential_dependence",
+    "expect_detect": false,
+    "fixture_params": {
+     "stay": 0.98
+    },
+    "detector_params": {
+     "null": "circular"
+    }
+   },
+   {
+    "name": "seq.circular_null/planted:bigram",
+    "fixture": "mocks.analytics_fixtures.persistence:generate",
+    "variant": "planted:bigram",
+    "detector": "emergence.communication:detect_sequential_dependence",
+    "expect_detect": true,
+    "fixture_params": {
+     "stay": 0.9
+    },
+    "detector_params": {
+     "null": "circular"
+    }
+   },
+   {
+    "name": "community_beyond_proximity/planted",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "planted",
+    "detector": "emergence.social:detect_community_beyond_proximity",
+    "expect_detect": true,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "community_beyond_proximity/null:proximity",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:proximity",
+    "detector": "emergence.social:detect_community_beyond_proximity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "community_beyond_proximity/null:erdos_renyi",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:erdos_renyi",
+    "detector": "emergence.social:detect_community_beyond_proximity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "reciprocity/planted",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "planted",
+    "detector": "emergence.social:detect_reciprocity",
+    "expect_detect": true,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "reciprocity/null:proximity",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:proximity",
+    "detector": "emergence.social:detect_reciprocity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "reciprocity/null:erdos_renyi",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:erdos_renyi",
+    "detector": "emergence.social:detect_reciprocity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "assortativity/planted",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "planted",
+    "detector": "emergence.social:detect_assortativity",
+    "expect_detect": true,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "assortativity/null:proximity",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:proximity",
+    "detector": "emergence.social:detect_assortativity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "assortativity/null:erdos_renyi",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:erdos_renyi",
+    "detector": "emergence.social:detect_assortativity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "modularity/planted",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "planted",
+    "detector": "emergence.social:detect_modularity",
+    "expect_detect": true,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 24
+    }
+   },
+   {
+    "name": "modularity/null:erdos_renyi",
+    "fixture": "mocks.analytics_fixtures.social:generate",
+    "variant": "null:erdos_renyi",
+    "detector": "emergence.social:detect_modularity",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_agents": 30,
+     "ticks": 160,
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 24
+    }
+   },
+   {
+    "name": "reciprocal_exchange/planted",
+    "fixture": "mocks.analytics_fixtures.economic:generate",
+    "variant": "planted",
+    "detector": "emergence.economic:detect_reciprocal_exchange",
+    "expect_detect": true,
+    "fixture_params": {
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "reciprocal_exchange/null:unilateral",
+    "fixture": "mocks.analytics_fixtures.economic:generate",
+    "variant": "null:unilateral",
+    "detector": "emergence.economic:detect_reciprocal_exchange",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "reciprocal_exchange/null:geographic",
+    "fixture": "mocks.analytics_fixtures.economic:generate",
+    "variant": "null:geographic",
+    "detector": "emergence.economic:detect_reciprocal_exchange",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "specialization/planted:specialization",
+    "fixture": "mocks.analytics_fixtures.economic:generate",
+    "variant": "planted:specialization",
+    "detector": "emergence.economic:detect_specialization",
+    "expect_detect": true,
+    "fixture_params": {
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "specialization/null:region",
+    "fixture": "mocks.analytics_fixtures.economic:generate",
+    "variant": "null:region",
+    "detector": "emergence.economic:detect_specialization",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "specialization/null:geographic",
+    "fixture": "mocks.analytics_fixtures.economic:generate",
+    "variant": "null:geographic",
+    "detector": "emergence.economic:detect_specialization",
+    "expect_detect": false,
+    "fixture_params": {
+     "n_worlds": 2
+    },
+    "detector_params": {
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "recurring_designs/planted",
+    "fixture": "mocks.analytics_fixtures.technology:generate",
+    "variant": "planted",
+    "detector": "emergence.technology:detect_recurring_designs",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "recurring_designs/null:junk",
+    "fixture": "mocks.analytics_fixtures.technology:generate",
+    "variant": "null:junk",
+    "detector": "emergence.technology:detect_recurring_designs",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "recurring_designs/recurring_nonfunctional",
+    "fixture": "mocks.analytics_fixtures.technology:generate",
+    "variant": "null:recurring_nonfunctional",
+    "detector": "emergence.technology:detect_recurring_designs",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "functional/planted",
+    "fixture": "mocks.analytics_fixtures.technology:generate",
+    "variant": "planted",
+    "detector": "emergence.technology:detect_functional_association",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "functional/null:junk",
+    "fixture": "mocks.analytics_fixtures.technology:generate",
+    "variant": "null:junk",
+    "detector": "emergence.technology:detect_functional_association",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "functional/null:recurring_nonfunctional",
+    "fixture": "mocks.analytics_fixtures.technology:generate",
+    "variant": "null:recurring_nonfunctional",
+    "detector": "emergence.technology:detect_functional_association",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {}
+   },
+   {
+    "name": "social_transmission/planted",
+    "fixture": "mocks.analytics_fixtures.culture:generate",
+    "variant": "planted",
+    "detector": "emergence.culture:detect_social_transmission",
+    "expect_detect": true,
+    "fixture_params": {},
+    "detector_params": {
+     "variant": "X",
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "social_transmission/null:environment",
+    "fixture": "mocks.analytics_fixtures.culture:generate",
+    "variant": "null:environment",
+    "detector": "emergence.culture:detect_social_transmission",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {
+     "variant": "X",
+     "n_perm": 99
+    }
+   },
+   {
+    "name": "social_transmission/null:shared_weights",
+    "fixture": "mocks.analytics_fixtures.culture:generate",
+    "variant": "null:shared_weights",
+    "detector": "emergence.culture:detect_social_transmission",
+    "expect_detect": false,
+    "fixture_params": {},
+    "detector_params": {
+     "variant": "X",
+     "n_perm": 99
+    }
+   }
+  ]
+ },
+ "results": [
+  {
+   "case": "comm.association/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 9.676210389999596,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_symbol_context_association"
+  },
+  {
+   "case": "comm.association/null:random",
+   "variant": "null:random",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 23,
+   "rate": 0.046,
+   "ci95_low": 0.029380175392402792,
+   "ci95_high": 0.0682254278812379,
+   "alpha": 0.05,
+   "seconds": 24.47982889800005,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_symbol_context_association"
+  },
+  {
+   "case": "comm.association/null:correlated(true positive)",
+   "variant": "null:correlated",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 9.301109865999933,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_symbol_context_association"
+  },
+  {
+   "case": "comm.beyond_own_obs/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 11.264912512999672,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_information_beyond_own_observation"
+  },
+  {
+   "case": "comm.beyond_own_obs/null:random",
+   "variant": "null:random",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 25,
+   "rate": 0.05,
+   "ci95_low": 0.03261518014933005,
+   "ci95_high": 0.07292762165047896,
+   "alpha": 0.05,
+   "seconds": 28.714213282999935,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_information_beyond_own_observation"
+  },
+  {
+   "case": "comm.beyond_own_obs/null:correlated",
+   "variant": "null:correlated",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 17,
+   "rate": 0.034,
+   "ci95_low": 0.019928600046206307,
+   "ci95_high": 0.0538803507360769,
+   "alpha": 0.05,
+   "seconds": 29.31901331500012,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_information_beyond_own_observation"
+  },
+  {
+   "case": "comm.candidate_protocol/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 16.246474424999633,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "comm.candidate_protocol/null:random",
+   "variant": "null:random",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 1,
+   "rate": 0.002,
+   "ci95_low": 5.063433400741526e-05,
+   "ci95_high": 0.011092476898968787,
+   "alpha": 0.05,
+   "seconds": 37.48149927199984,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "comm.candidate_protocol/null:correlated",
+   "variant": "null:correlated",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 17,
+   "rate": 0.034,
+   "ci95_low": 0.019928600046206307,
+   "ci95_high": 0.0538803507360769,
+   "alpha": 0.05,
+   "seconds": 39.104532157999984,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "seq.circular_null/null:independent(stay=0.9)",
+   "variant": "null:independent",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 58,
+   "rate": 0.116,
+   "ci95_low": 0.08927195525385849,
+   "ci95_high": 0.14736573812479234,
+   "alpha": 0.05,
+   "seconds": 237.2978022530001,
+   "seed0": 1000000,
+   "fixture_params": {
+    "stay": 0.9
+   },
+   "detector": "emergence.communication:detect_sequential_dependence"
+  },
+  {
+   "case": "seq.block_null/null:independent(stay=0.9)",
+   "variant": "null:independent",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 71,
+   "rate": 0.142,
+   "ci95_low": 0.11259730285774494,
+   "ci95_high": 0.17571099496625464,
+   "alpha": 0.05,
+   "seconds": 780.7119688560001,
+   "seed0": 1000000,
+   "fixture_params": {
+    "stay": 0.9
+   },
+   "detector": "emergence.communication:detect_sequential_dependence"
+  },
+  {
+   "case": "seq.circular_null/null:independent(stay=0.98)",
+   "variant": "null:independent",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 63,
+   "rate": 0.126,
+   "ci95_low": 0.0981961177847229,
+   "ci95_high": 0.15831399429900556,
+   "alpha": 0.05,
+   "seconds": 242.09585196599983,
+   "seed0": 1000000,
+   "fixture_params": {
+    "stay": 0.98
+   },
+   "detector": "emergence.communication:detect_sequential_dependence"
+  },
+  {
+   "case": "seq.circular_null/planted:bigram",
+   "variant": "planted:bigram",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 26,
+   "rate": 0.13,
+   "ci95_low": 0.08670835276857532,
+   "ci95_high": 0.18465233052341257,
+   "alpha": 0.05,
+   "seconds": 92.65530468499992,
+   "seed0": 1000000,
+   "fixture_params": {
+    "stay": 0.9
+   },
+   "detector": "emergence.communication:detect_sequential_dependence"
+  },
+  {
+   "case": "community_beyond_proximity/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 194,
+   "rate": 0.97,
+   "ci95_low": 0.935849373294973,
+   "ci95_high": 0.9889125443277452,
+   "alpha": 0.05,
+   "seconds": 9.11170900399975,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_community_beyond_proximity"
+  },
+  {
+   "case": "community_beyond_proximity/null:proximity",
+   "variant": "null:proximity",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 14,
+   "rate": 0.028,
+   "ci95_low": 0.015390600673838111,
+   "ci95_high": 0.04653332699148415,
+   "alpha": 0.05,
+   "seconds": 24.198384950000218,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_community_beyond_proximity"
+  },
+  {
+   "case": "community_beyond_proximity/null:erdos_renyi",
+   "variant": "null:erdos_renyi",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 8,
+   "rate": 0.016,
+   "ci95_low": 0.0069323212024836,
+   "ci95_high": 0.03128200168985308,
+   "alpha": 0.05,
+   "seconds": 21.968265619999784,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_community_beyond_proximity"
+  },
+  {
+   "case": "reciprocity/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 8.384108422000281,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_reciprocity"
+  },
+  {
+   "case": "reciprocity/null:proximity",
+   "variant": "null:proximity",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 23,
+   "rate": 0.046,
+   "ci95_low": 0.029380175392402792,
+   "ci95_high": 0.0682254278812379,
+   "alpha": 0.05,
+   "seconds": 17.198965482000403,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_reciprocity"
+  },
+  {
+   "case": "reciprocity/null:erdos_renyi",
+   "variant": "null:erdos_renyi",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 7,
+   "rate": 0.014,
+   "ci95_low": 0.005646761070324431,
+   "ci95_high": 0.028631616183336053,
+   "alpha": 0.05,
+   "seconds": 18.68640167500007,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_reciprocity"
+  },
+  {
+   "case": "assortativity/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 8.452678699999979,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_assortativity"
+  },
+  {
+   "case": "assortativity/null:proximity",
+   "variant": "null:proximity",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 16,
+   "rate": 0.032,
+   "ci95_low": 0.01839918532363991,
+   "ci95_high": 0.05144676829164562,
+   "alpha": 0.05,
+   "seconds": 21.522189948999767,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_assortativity"
+  },
+  {
+   "case": "assortativity/null:erdos_renyi",
+   "variant": "null:erdos_renyi",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 8,
+   "rate": 0.016,
+   "ci95_low": 0.0069323212024836,
+   "ci95_high": 0.03128200168985308,
+   "alpha": 0.05,
+   "seconds": 20.894095032999758,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_assortativity"
+  },
+  {
+   "case": "modularity/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 12.47530179200021,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_modularity"
+  },
+  {
+   "case": "modularity/null:erdos_renyi",
+   "variant": "null:erdos_renyi",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 11,
+   "rate": 0.022,
+   "ci95_low": 0.011032276361257528,
+   "ci95_high": 0.039022550844808795,
+   "alpha": 0.05,
+   "seconds": 27.93127675300002,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_agents": 30,
+    "ticks": 160,
+    "n_worlds": 2
+   },
+   "detector": "emergence.social:detect_modularity"
+  },
+  {
+   "case": "reciprocal_exchange/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 7.752830706000168,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_worlds": 2
+   },
+   "detector": "emergence.economic:detect_reciprocal_exchange"
+  },
+  {
+   "case": "reciprocal_exchange/null:unilateral",
+   "variant": "null:unilateral",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 0,
+   "rate": 0.0,
+   "ci95_low": 0.0,
+   "ci95_high": 0.007350610051907784,
+   "alpha": 0.05,
+   "seconds": 20.698981571999866,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_worlds": 2
+   },
+   "detector": "emergence.economic:detect_reciprocal_exchange"
+  },
+  {
+   "case": "reciprocal_exchange/null:geographic",
+   "variant": "null:geographic",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 15,
+   "rate": 0.03,
+   "ci95_low": 0.01688598420387324,
+   "ci95_high": 0.04899822570881894,
+   "alpha": 0.05,
+   "seconds": 20.416470578999906,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_worlds": 2
+   },
+   "detector": "emergence.economic:detect_reciprocal_exchange"
+  },
+  {
+   "case": "specialization/planted:specialization",
+   "variant": "planted:specialization",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 10.244173478999983,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_worlds": 2
+   },
+   "detector": "emergence.economic:detect_specialization"
+  },
+  {
+   "case": "specialization/null:region",
+   "variant": "null:region",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 20,
+   "rate": 0.04,
+   "ci95_low": 0.024601312085545397,
+   "ci95_high": 0.06110260938824469,
+   "alpha": 0.05,
+   "seconds": 28.398652000999846,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_worlds": 2
+   },
+   "detector": "emergence.economic:detect_specialization"
+  },
+  {
+   "case": "specialization/null:geographic",
+   "variant": "null:geographic",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 20,
+   "rate": 0.04,
+   "ci95_low": 0.024601312085545397,
+   "ci95_high": 0.06110260938824469,
+   "alpha": 0.05,
+   "seconds": 27.662504974000058,
+   "seed0": 1000000,
+   "fixture_params": {
+    "n_worlds": 2
+   },
+   "detector": "emergence.economic:detect_specialization"
+  },
+  {
+   "case": "recurring_designs/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 26.225570637000146,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.technology:detect_recurring_designs"
+  },
+  {
+   "case": "recurring_designs/null:junk",
+   "variant": "null:junk",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 1,
+   "rate": 0.002,
+   "ci95_low": 5.063433400741526e-05,
+   "ci95_high": 0.011092476898968787,
+   "alpha": 0.05,
+   "seconds": 75.93940554599976,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.technology:detect_recurring_designs"
+  },
+  {
+   "case": "recurring_designs/recurring_nonfunctional",
+   "variant": "null:recurring_nonfunctional",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 28.483186796000155,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.technology:detect_recurring_designs"
+  },
+  {
+   "case": "functional/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 20.621870837999722,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.technology:detect_functional_association"
+  },
+  {
+   "case": "functional/null:junk",
+   "variant": "null:junk",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 7,
+   "rate": 0.014,
+   "ci95_low": 0.005646761070324431,
+   "ci95_high": 0.028631616183336053,
+   "alpha": 0.05,
+   "seconds": 52.00857561900011,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.technology:detect_functional_association"
+  },
+  {
+   "case": "functional/null:recurring_nonfunctional",
+   "variant": "null:recurring_nonfunctional",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 7,
+   "rate": 0.014,
+   "ci95_low": 0.005646761070324431,
+   "ci95_high": 0.028631616183336053,
+   "alpha": 0.05,
+   "seconds": 64.328492396,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.technology:detect_functional_association"
+  },
+  {
+   "case": "social_transmission/planted",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 200,
+   "detected": 200,
+   "rate": 1.0,
+   "ci95_low": 0.9817246596448638,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 82.27917819999993,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.culture:detect_social_transmission"
+  },
+  {
+   "case": "social_transmission/null:environment",
+   "variant": "null:environment",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 14,
+   "rate": 0.028,
+   "ci95_low": 0.015390600673838111,
+   "ci95_high": 0.04653332699148415,
+   "alpha": 0.05,
+   "seconds": 174.79310339099993,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.culture:detect_social_transmission"
+  },
+  {
+   "case": "social_transmission/null:shared_weights",
+   "variant": "null:shared_weights",
+   "metric": "FPR",
+   "n_fixtures": 500,
+   "detected": 19,
+   "rate": 0.038,
+   "ci95_low": 0.023030770806247613,
+   "ci95_high": 0.05870729046322855,
+   "alpha": 0.05,
+   "seconds": 175.82683765000002,
+   "seed0": 1000000,
+   "fixture_params": {},
+   "detector": "emergence.culture:detect_social_transmission"
+  }
+ ],
+ "sweep": [
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.05/n_worlds=1",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 3,
+   "rate": 0.03,
+   "ci95_low": 0.006229971538306397,
+   "ci95_high": 0.08517605297428002,
+   "alpha": 0.05,
+   "seconds": 3.7995299659996817,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.05,
+    "n_worlds": 1,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.05/n_worlds=2",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 3,
+   "rate": 0.03,
+   "ci95_low": 0.006229971538306397,
+   "ci95_high": 0.08517605297428002,
+   "alpha": 0.05,
+   "seconds": 5.54712196499986,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.05,
+    "n_worlds": 2,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.05/n_worlds=4",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 4,
+   "rate": 0.04,
+   "ci95_low": 0.011004493986188201,
+   "ci95_high": 0.09925715671265992,
+   "alpha": 0.05,
+   "seconds": 7.418083975000627,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.05,
+    "n_worlds": 4,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.05/n_worlds=8",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 2,
+   "rate": 0.02,
+   "ci95_low": 0.0024313368239425436,
+   "ci95_high": 0.07038393247107011,
+   "alpha": 0.05,
+   "seconds": 10.808403734000422,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.05,
+    "n_worlds": 8,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.1/n_worlds=1",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 11,
+   "rate": 0.11,
+   "ci95_low": 0.05620702028548747,
+   "ci95_high": 0.18830113219644257,
+   "alpha": 0.05,
+   "seconds": 4.324698176999846,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.1,
+    "n_worlds": 1,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.1/n_worlds=2",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 11,
+   "rate": 0.11,
+   "ci95_low": 0.05620702028548747,
+   "ci95_high": 0.18830113219644257,
+   "alpha": 0.05,
+   "seconds": 4.850525930000003,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.1,
+    "n_worlds": 2,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.1/n_worlds=4",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 14,
+   "rate": 0.14,
+   "ci95_low": 0.07870540492696577,
+   "ci95_high": 0.22372798137056774,
+   "alpha": 0.05,
+   "seconds": 7.526363111999672,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.1,
+    "n_worlds": 4,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.1/n_worlds=8",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 20,
+   "rate": 0.2,
+   "ci95_low": 0.12665555210195584,
+   "ci95_high": 0.2918426890886281,
+   "alpha": 0.05,
+   "seconds": 11.637094618999981,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.1,
+    "n_worlds": 8,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.2/n_worlds=1",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 36,
+   "rate": 0.36,
+   "ci95_low": 0.2664084227332345,
+   "ci95_high": 0.46212189332742326,
+   "alpha": 0.05,
+   "seconds": 3.761563459000172,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.2,
+    "n_worlds": 1,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.2/n_worlds=2",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 50,
+   "rate": 0.5,
+   "ci95_low": 0.398321129503301,
+   "ci95_high": 0.601678870496699,
+   "alpha": 0.05,
+   "seconds": 4.473205147999579,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.2,
+    "n_worlds": 2,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.2/n_worlds=4",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 67,
+   "rate": 0.67,
+   "ci95_low": 0.5688272492224368,
+   "ci95_high": 0.7608014653773982,
+   "alpha": 0.05,
+   "seconds": 6.562499206999746,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.2,
+    "n_worlds": 4,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.2/n_worlds=8",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 96,
+   "rate": 0.96,
+   "ci95_low": 0.9007428432873401,
+   "ci95_high": 0.9889955060138118,
+   "alpha": 0.05,
+   "seconds": 10.469119788000171,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.2,
+    "n_worlds": 8,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.4/n_worlds=1",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 98,
+   "rate": 0.98,
+   "ci95_low": 0.9296160675289299,
+   "ci95_high": 0.9975686631760574,
+   "alpha": 0.05,
+   "seconds": 3.8670063600002322,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.4,
+    "n_worlds": 1,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.4/n_worlds=2",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 100,
+   "rate": 1.0,
+   "ci95_low": 0.9637833073548235,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 5.291780438999922,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.4,
+    "n_worlds": 2,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.4/n_worlds=4",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 100,
+   "rate": 1.0,
+   "ci95_low": 0.9637833073548235,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 6.5729906630003825,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.4,
+    "n_worlds": 4,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  },
+  {
+   "case": "sweep.comm.candidate_protocol/p_use=0.4/n_worlds=8",
+   "variant": "planted",
+   "metric": "power",
+   "n_fixtures": 100,
+   "detected": 100,
+   "rate": 1.0,
+   "ci95_low": 0.9637833073548235,
+   "ci95_high": 1.0,
+   "alpha": 0.05,
+   "seconds": 8.3210352469996,
+   "seed0": 1000000,
+   "fixture_params": {
+    "p_use": 0.4,
+    "n_worlds": 8,
+    "n_episodes": 150
+   },
+   "detector": "emergence.communication:detect_candidate_signaling_protocol"
+  }
+ ]
+}
