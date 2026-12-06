@@ -30,10 +30,10 @@ takes), the PPO engine, and the hybrid RL+evolution loop.
 ```python
 @struct.dataclass
 class Genome:
-    traits: Array            # [T] float32, natural units (table below)
-    neural: Any              # params pytree: the agent's BIRTH params (genetic neural init)
-    init_seed: Array         # [2] uint32 raw PRNG key the neural component was last drawn from
-    genome_id: Array         # int32, unique per world, -1 for empty slots
+    traits: Array  # [T] float32, natural units (table below)
+    neural: Any  # params pytree: the agent's BIRTH params (genetic neural init)
+    init_seed: Array  # [2] uint32 raw PRNG key the neural component was last drawn from
+    genome_id: Array  # int32, unique per world, -1 for empty slots
     parent_genome_id: Array  # int32, -1 for founders
 ```
 
@@ -301,3 +301,104 @@ driving the fitness up). Tests use small stand-in MLP and GRU params
 - Family-id recycling for long runs in `per_lineage` mode, and a sensible `family_threshold` scale
   (depends on the production controller's parameter count).
 - Crossover design (uniform vs layer-wise) once asexual inheritance is validated.
+
+## Trait-mediated selection world (`selection.py`)
+
+`SelectionWorld`-style helpers layer an explicit energy ledger, death rule and M6-style
+reproduction rule on the mock gridworld, because a heritable trait has to modulate them. The mock
+still supplies all physics (movement, food competition, observation, masks); it is built with
+`food_energy=0`, `energy_decay=0` and `reproduce_threshold=2.0`, so its own energy and birth
+mechanics are inert. Learning-side:
+
+```
+e' = clip(e - energy_decay + food_energy * trait_effect * food_consumed, 0, max_energy)
+```
+
+`trait_effect` is the agent's `metabolic_efficiency` (or 1.0 in the no-selection control arm). An
+agent with `e' <= 0` dies; a living agent with `e' >= reproduce_threshold` pays `reproduce_cost` and
+puts an offspring with `offspring_energy` into the lowest-index slot empty at the start of the tick.
+Genomes, identities, lineages and families come from `population.reproduce`, so what evolves is the
+real `Genome`/`inherit` machinery.
+
+The policy is a `bias` vector of eight logits over `action_type` (random init, masked; the other
+heads take a uniformly random valid entry, as in `agents/baselines/random_policy`). With
+`adapt_period > 0` each agent also runs a gradient-free (1+1) hill-climb on its own bias: every
+`adapt_period` ticks it perturbs the bias and keeps the perturbation only if its energy improved.
+That is a lifetime learner with no gradients, so Lamarckian inheritance has an acquired component to
+transmit.
+
+`run_worlds(worlds, ticks, seed, ...)` runs independent worlds under one jit/vmap/scan and returns
+the final states plus per-chunk totals (births, deaths, food, alive, trait moments, lifetimes, and
+the parameter distance of every newborn from its parent's birth and learned params — the last two
+identify the inheritance regime quantitatively).
+
+## Experiments (plan criteria 4.3, 4.4, 4.5)
+
+```bash
+python -m experiments.learning.evolution_selection --criterion 43 --seeds 0 1 2 3 4 5 6 7 8 9
+python -m experiments.learning.evolution_selection --criterion 44 --seeds 0 1 2 3 4 5 6 7 8 9
+python -m experiments.learning.evolution_selection --criterion 45 --seeds 0 1 2 3 4
+```
+
+Outputs (all MEASURED on the mock, never on the production simulation):
+`benchmarks/learning/results/evolution_selection_{43,44,45}.parquet` (per run and per world rows),
+`evolution_selection_44_trace.parquet` (per-200-tick trajectory), plus `.json` summaries and `.md`
+tables. World parameters were tuned on tuning seed 7 only, both arms; seeds 0-9 are evaluation.
+
+### 4.3 selection sanity - criterion met
+
+One heritable trait with a known gradient: `metabolic_efficiency` multiplies the energy gained from
+food. Arm A lets it act (predicted direction: up). Arm B is the control: identical worlds, seeds,
+policy and mutation, but every agent's trait effect is fixed at 1.0, so death is independent of the
+heritable trait and it can only drift. DV: mean trait over living agents, time-averaged over 2000
+ticks. 10 runs per arm, 4 worlds per run, run = experimental unit.
+
+| arm | mean +- sd over 10 runs |
+|---|---|
+| selection | 1.169 +- 0.047 |
+| control | 0.992 +- 0.040 |
+
+Welch t = 9.09, df = 17.5, p = 4.7e-08, direction selection > control. Turnover in the selection arm:
+about 38 births and 30 deaths per world over 2000 ticks, so the shift comes from births and deaths,
+not from a within-lifetime update.
+
+### 4.4 evolution-only persistence - criterion met
+
+No gradients anywhere, no lifetime adaptation, T = 1e5 ticks, one world per seed, 10 seeds: 10/10
+worlds still have agents at the end (extinction rate 0.00), 632-864 births per world, maximum
+generation 40-60, and the trait rises to 1.27-1.42 with no learning signal at all. The mean trait
+across worlds is 1.373 +- 0.047 at the end. Ages and reproduction are the only selection pressure.
+
+### 4.5 per-regime exploratory runs (3000 ticks, 5 seeds x 4 worlds)
+
+Each agent hill-climbs its action bias every 8 ticks, so there is an acquired component.
+
+| regime | trait (time-avg) | alive frac | births | deaths | mean lifetime | max gen | newborn vs parent birth params | newborn vs parent learned params |
+|---|---|---|---|---|---|---|---|---|
+| darwinian | 1.193 +- 0.090 | 0.99 | 67 +- 10 | 59 +- 10 | 517.5 +- 66.5 | 6.0 | 0.016 +- 0.001 | 0.595 +- 0.074 |
+| lamarckian | 1.178 +- 0.131 | 0.99 | 55 +- 11 | 47 +- 11 | 598.6 +- 91.2 | 6.0 | 0.557 +- 0.046 | 0.016 +- 0.001 |
+| cultural_control | 1.195 +- 0.086 | 0.99 | 66 +- 9 | 58 +- 9 | 514.0 +- 59.3 | 5.9 | 0.112 +- 0.005 | 0.633 +- 0.086 |
+
+Interpretation, limited to what the measurements support:
+
+- The inheritance regimes are exactly as specified. A Darwinian newborn sits 0.016 (the mutation
+  scale) from the parent's *birth* params and 0.595 from the parent's *learned* params; Lamarckian is
+  the mirror image (0.557 / 0.016); cultural-control is 0.112 from both, i.e. an independent draw
+  (its size is simply the init scale), so it shares nothing with the parent.
+- At this scale the three regimes are statistically indistinguishable on the population-level
+  outcomes measured here (trait mean, survival, births, lifetimes): differences are within one SD
+  and no criterion for a regime effect was pre-registered. The behavioural difference that exists is
+  in the weights themselves, not in these aggregate outcomes. Reporting a regime advantage here
+  would not be supported by these numbers.
+- The trait rises under all three regimes in this world because the trait acts through survival, not
+  through the neural component; the regimes differ only in what the *policy* inherits.
+
+### Coordinator (`coordinator.py`)
+
+`EvolutionCoordinator` owns one `CoordinatorState` = population (genomes, policies, carry,
+identities, lineage table and tracker, counters) + pending inheritance operations + RNG + tick, plus a
+free `extra` subtree so the PPO training state can be composed beside it later. `save`/`restore`
+round-trip through Orbax with a JSON sidecar of the static configuration (regime, neural mutation,
+family mode, sizes, trait table), and `load_coordinator` rebuilds the coordinator from that JSON. A
+restored state continues bit-identically to the uninterrupted one, with or without an `extra`
+subtree, and the transitions are jit-compatible.
