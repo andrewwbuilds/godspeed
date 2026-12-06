@@ -12,6 +12,21 @@ per transition t -> t+1 of the agent that acted at t:
 it describes the newborn occupant, so the acting agent's energy at t+1 is
 ``prev_energy + energy_delta``. Rewards are zero for invalid slots.
 
+On top of one of those per-agent rewards, ``RewardConfig.structure`` adds a declared
+*inductive bias* (Experiment 2b, docs/learning/communication.md §8):
+
+* ``independent`` — nothing added. Each agent's reward reads only its own transition.
+* ``team`` — **TEAM REWARD (INDUCTIVE BIAS)**: adds ``team_weight`` times the mean survival
+  utility of the world's living agents, so one agent's death costs every living agent.
+* ``kin`` — **KIN REWARD (INDUCTIVE BIAS)**: the same mean restricted to the agent's living
+  blood relatives (shared lineage root, self excluded), read from the mock's ``parent_id``
+  through :mod:`learning.genealogy`.
+
+Survival utility here is the alive/death term of ``survival_reward`` (``survival_utility`` for a
+living agent, ``-death_penalty`` for one that died over the transition); the energy term stays
+purely individual. Neither bias can pay for speaking: no term reads what an agent emits, and a
+message only ever costs energy.
+
 See docs/learning/reward_design.md for assumptions and the reward-hacking audit plan.
 """
 
@@ -67,11 +82,51 @@ REWARD_FNS = {
 }
 
 
+def survival_utility(cfg: RewardConfig, alive_after, terminated):
+    """The alive/death term alone: the quantity a team or kin bias averages over a group."""
+    return cfg.survival_utility * alive_after - cfg.death_penalty * terminated
+
+
+def _group_mean(util, valid, kin):
+    """Mean utility of the agent's group.
+
+    ``kin is None`` (team): one value per world (every agent living at t, self included).
+    Otherwise (kin): one value per slot (the agents living at t that share this slot's lineage
+    root, self excluded). ``compute_reward`` broadcasts the team value over slots.
+    """
+    w = valid.astype(jnp.float32)
+    if kin is None:
+        total = jnp.sum(util * w, axis=-1)
+        n = jnp.sum(w, axis=-1)
+        return total / jnp.maximum(n, 1.0)
+    same = kin[..., :, None] == kin[..., None, :]
+    eye = jnp.eye(kin.shape[-1], dtype=bool)
+    related = (same & ~eye) & valid[..., None, :]
+    total = jnp.sum(jnp.where(related, util[..., None, :], 0.0), axis=-1)
+    n = jnp.sum(related, axis=-1).astype(jnp.float32)
+    return total / jnp.maximum(n, 1.0)
+
+
 def compute_reward(
-    cfg: RewardConfig, info: StepInfo, valid: jax.Array, prev_energy: jax.Array, gamma: float
+    cfg: RewardConfig,
+    info: StepInfo,
+    valid: jax.Array,
+    prev_energy: jax.Array,
+    gamma: float,
+    kin: jax.Array | None = None,
 ) -> jax.Array:
+    """Per-slot reward. ``kin``: lineage root per slot (``structure == "kin"`` only)."""
     fn = REWARD_FNS[cfg.kind]
     valid = valid.astype(bool)
     terminated = info.terminated.astype(bool) & valid
     r = fn(cfg, valid, terminated, info.energy_delta, prev_energy, gamma)
+    if cfg.structure != "independent":
+        if cfg.structure == "kin" and kin is None:
+            raise ValueError("reward structure 'kin' needs the lineage roots (kin=...)")
+        util = survival_utility(cfg, valid & ~terminated, terminated)
+        if cfg.structure == "team":
+            group = _group_mean(util, valid, None)[..., None]
+        else:
+            group = _group_mean(util, valid, kin[..., : valid.shape[-1]])
+        r = r + (cfg.team_weight if cfg.structure == "team" else cfg.kin_weight) * group
     return jnp.where(valid, r, 0.0).astype(jnp.float32)

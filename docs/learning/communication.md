@@ -308,3 +308,76 @@ What the redesigned preset shows:
 
 Caveats: n = 3 per arm (MDE d = 1.62 at alpha 0.05, 1.97 with Holm), one preset, one model size,
 mock task only. Nothing here is called language; no candidate protocol was observed.
+
+## 8. Incentive structure ablation (AND-33, Experiment 2b)
+
+§7 closes on a claim about the incentive structure rather than about the task: on a preset where
+the information is demonstrably worth having (privileged oracle 0.609 vs no-comm 0.091
+food/listener/tick, scripted follower 0.771), independent survival rewards still produce silence,
+because an immobile speaker's own survival never depends on being heard. Experiment 2b tests that
+claim directly by adding two **declared inductive biases** and comparing them against the no-bias
+baseline under an otherwise identical bucket of arms, seeds, budget and analysis.
+
+The scope rule that makes this legitimate is CREW.md §11: an inductive bias is allowed when it is
+documented and compared against no bias. Both biased structures are labeled
+`TEAM REWARD (INDUCTIVE BIAS)` and `KIN REWARD (INDUCTIVE BIAS)` in
+`learning/config.py:STRUCTURE_LABELS`, in `learning/rewards.py`, in every Parquet table
+(`reward_structure` and `reward_structure_label` columns) and in every table of this section. A
+positive result is evidence about incentive structure, never about spontaneous emergence.
+
+### 8.1 The three structures
+
+| structure | what it adds to each agent's own survival reward | what it makes payable that the no-bias baseline cannot |
+|---|---|---|
+| `independent` (**INDEPENDENT REWARD (NO BIAS)**) | nothing | nothing: an agent's reward reads only its own transition, so a speaker that is not itself saved by its cue has no reason to emit one |
+| `team` (**TEAM REWARD (INDUCTIVE BIAS)**) | `team_weight` × the mean survival utility of the world's living agents | the listener's survival: the speaker is paid when anyone in the world lives, so its cue becomes instrumentally useful to itself |
+| `kin` (**KIN REWARD (INDUCTIVE BIAS)**) | `kin_weight` × the mean survival utility of the agent's living blood relatives (shared lineage root, self excluded) | the survival of descendants: an informed parent is paid when its own offspring reach the patch, so the cue is worth transmitting to kin specifically |
+
+"Survival utility" is the alive/death term only (`survival_utility` for a living agent,
+`-death_penalty` for one that died over the transition); the energy term stays individual. Neither
+bias can pay for speaking: no reward term reads the emitted message, and a message only ever costs
+energy, so any emission that appears is instrumentally motivated by the group term.
+
+Blood relations need a genealogy, and the contract deliberately gives the policy none
+(`contracts.Observation` carries no agent or lineage id, `StepInfo` carries `agent_id` but no
+parent). The lineage is therefore tracked **learning-side, in the reward only**:
+`learning/genealogy.py` keeps an agent-id → founder-root table and advances it from the mock
+state's `parent_id` (one documented mock-specific read; nothing about it reaches an observation).
+A `kin` run refuses to start without that table (`RewardConfig.kin_capacity`).
+
+### 8.2 The shared environment
+
+Kin weighting is vacuous when every agent is a founder and nothing is ever born, so the three
+structures run on `information_sharing_survival_inherit` (`mocks/tasks.py`, documented in
+`mocks/README.md`): byte-identical to `information_sharing_survival` except that the mock's
+existing reproduction rule is on (`reproduce_threshold` 2.2, `reproduce_cost` 0.6,
+`offspring_energy` 0.6). Everywhere else the preset, the role split, the patch, the decay and the
+communication cost are unchanged, and **all three structures share this one environment**, so the
+comparison is between reward structures only. No new mechanic was added for the reward: patch
+feeding and reproduction both already existed.
+
+### 8.3 Forced battery, held identical across structures
+
+Five arms per structure (the six of §2 collapsed to the ones that can bear on this question):
+`no_comm`, `random_messages`, `learned_recurrent`, `oracle_messages` (PRIVILEGED) and
+`frozen_symbol_head` (the artifact control). Per structure and arm: the intact evaluation, the
+seven causal interventions on `learned_recurrent`, CIC with its N1 permutation null, `H(m)` and
+the routine-symbol share beside it (§A3.6), and the four pre-registered contrasts. One Holm family
+covers all structures × contrasts, so the three structures share a single correction.
+
+Command (five shards, one per arm; each shard runs the three structures at n = 3):
+
+```
+~/.capy/work/run_exp2b.sh <arm>   # wraps:
+python -m experiments.exp2_comm run --arms <arm> \
+  --reward-structures independent team kin \
+  --task information_sharing_survival_inherit --out benchmarks/learning/results/exp2b \
+  --runs 3 --updates 600 --worlds 8 --rollout-len 64 --episodes 32 --horizon 128 --interventions
+python -m experiments.exp2_comm analyse --out benchmarks/learning/results/exp2b
+```
+
+Seeds are identical across structures (`7000 + 100 × arm-index + run`), and the run budget is
+1,228,800 agent-steps per run as in §7. At n = 3 per arm and structure the minimum detectable
+effect is d = 1.62 (two-sided alpha 0.05, 80% power) and d = 1.97 under the Holm family, so only a
+large effect is detectable; this is stated as a limit, not as a null result. The n = 10 campaign of
+the independent-reward arms remains gated on the compute decision and is not run here.
