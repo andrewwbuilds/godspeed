@@ -5,6 +5,8 @@ import type { Session } from '../session';
 export interface AppContextValue {
   session: Session;
   renderer: { current: WorldRenderer | null };
+  /** Close the session and return to the connection screen. */
+  disconnect?: () => void;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

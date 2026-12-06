@@ -77,3 +77,32 @@ Metrics:
   fixture's tick clock stay decoupled.
 - The brief's ~60 FPS target on representative hardware is **unverified**: nothing here
   measures a GPU.
+
+## Wave 2 re-measurement (analytics UI added)
+
+Command (machine idle — every simulation world paused, no dev/preview servers running):
+
+```bash
+pnpm --dir client exec vite build
+node benchmarks/client/run_render_bench.mjs --seconds 6 --maps 128,256 --pops 1000,10000 \
+  --out benchmarks/client/results/render_auto_lod_wave2.json
+```
+
+The renderer, interpolation and store paths did not change in wave 2; only the analytics
+screens, the session flow and a 20 s analytics poll were added, and none of them touches the
+per-frame path (the screens are unmounted while the world view renders). Same machine, same
+SwiftShader setup, SYNTHETIC fixture seed 1.
+
+| map | target | population | camera | LOD | visible | mean FPS | frame p50 ms | p95 ms | p99 ms | main-thread work p50 / p95 ms | ticks/s | JS heap MB |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 128 | 1,000 | 1,003 | fit | dots | 1,003 | 26.7 | 36.7 | 62.5 | 89.2 | 0.4 / 0.6 | 8.17 | 15.9 |
+| 128 | 10,000 | 10,034 | fit | dots | 10,034 | 27.9 | 35.8 | 63.6 | 72.8 | 1 / 1.3 | 8 | 67.6 |
+| 256 | 1,000 | 1,005 | fit | dots | 1,005 | 31.8 | 30.3 | 52.9 | 64.3 | 0.3 / 0.5 | 8 | 19.3 |
+| 256 | 10,000 | 10,040 | fit | dots | 10,040 | 26.9 | 36.5 | 62.5 | 77.2 | 1 / 1.4 | 8 | 70.3 |
+
+At 10k agents this matches wave 1 (frame p50 40.3–41.7 ms, main-thread work 1.0–1.7 ms); the
+small improvement is run-to-run variance, not a change. A first attempt measured while the
+FastAPI server was simulating at ~900 ticks/s on the same 4 vCPUs showed p50 65–96 ms: frame
+time on this machine is dominated by CPU contention, which is why the numbers above come from
+an idle machine.
+

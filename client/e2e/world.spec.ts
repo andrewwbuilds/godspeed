@@ -167,12 +167,13 @@ test.describe('overlays and LOD', () => {
 });
 
 test.describe('navigation', () => {
-  test('stub screens say "No data yet" and never show fake stats', async ({ page }) => {
+  test('analytics screens refuse to invent data for a local fixture session', async ({ page }) => {
     await openWorld(page);
     for (const id of ['dashboard', 'genealogy', 'communication', 'technology', 'timeline', 'lab']) {
       await page.getByTestId(`nav-${id}`).click();
       await expect(page.getByTestId(`screen-${id}`)).toBeVisible();
-      await expect(page.getByTestId('no-data')).toHaveText(/No data yet/i);
+      await expect(page.getByTestId('no-server-world')).toBeVisible();
+      await expect(page.getByTestId('no-server-world')).toContainText(/local in-browser fixture/i);
       await expect(page.getByTestId(`screen-${id}`)).not.toContainText(/\d+(\.\d+)?\s*%/);
     }
     await page.getByTestId('nav-world').click();

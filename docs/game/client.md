@@ -1,8 +1,10 @@
 # GODSEED client
 
 Browser client for observing GODSEED worlds: world view with procedural terrain and agents,
-agent/object/region inspector, event feed, timeline scrubber skeleton, and stub screens for
-the later analytics views. Lives in `client/`.
+agent/object/region inspector, event feed, timeline scrubber, a server session flow
+(create → initialise → start → stream), and six analytics screens — civilization dashboard,
+genealogy, communication, technology, timeline/branches and research laboratory — that read
+the server's analytics endpoints. Lives in `client/`.
 
 ## Commands
 
@@ -14,6 +16,7 @@ pnpm typecheck                 # tsc --noEmit, strict
 pnpm test                      # vitest: state, interpolation, culling, LOD, decoding, reconnect
 pnpm exec playwright install chromium
 pnpm e2e                       # playwright: builds, serves with vite preview, runs e2e/
+GODSPEED_API=http://127.0.0.1:8000 pnpm dev   # dev proxy to a local FastAPI server
 pnpm build                     # typecheck + production build to dist/
 node ../benchmarks/client/run_render_bench.mjs   # rendering benchmark (see docs/game/client_benchmarks.md)
 ```
@@ -22,10 +25,18 @@ URL parameters:
 
 | param | default | meaning |
 |---|---|---|
-| `source` | `synthetic` | `synthetic` (local fixture in a Web Worker) or `ws` (server stream) |
-| `url` | `ws://127.0.0.1:8000/worlds/0/stream` | server stream URL when `source=ws` |
+| *(none)* | — | opens the connection screen (adapter, task, size, seed, policy) |
+| `world` | — | attach to that server world id through the dev/preview proxy |
+| `api` | same origin | server base URL for REST + WS, e.g. `?api=http://127.0.0.1:8000` |
+| `source` | — | `synthetic` (local fixture in a Web Worker) or `ws` (server stream) |
+| `url` | — | explicit stream URL when `source=ws` |
 | `seed`, `map`, `agents` | 7, 128, 600 | synthetic fixture: seed, map side (cells), target population |
 | `speed`, `paused` | 1, off | synthetic fixture start state |
+
+`vite dev` and `vite preview` proxy `/worlds`, `/adapters`, `/branches`, `/experiments`,
+`/checkpoints` and `/health` (including the WebSocket stream) to `GODSPEED_API` (default
+`http://127.0.0.1:8000`), so the default same-origin mode needs no CORS. `?api=` overrides the
+base for a server on another origin; the server already allows the Vite origins through CORS.
 
 Example: `http://127.0.0.1:5173/?agents=10000&map=256&seed=11`,
 `http://127.0.0.1:5173/?source=ws&url=ws://127.0.0.1:8000/worlds/1/stream`.
@@ -81,6 +92,77 @@ flowchart LR
   communication and interaction history (from observed events). Fields a source does not
   provide read "not reported". No policy parameters or training internals are reachable.
 
+## Session flow
+
+The connection screen is the entry point when no `world`/`source`/`url` parameter is present.
+
+1. `GET /adapters` fills the adapter picker (only adapters the server reports `available` can be
+   selected; unavailable ones are disabled and show the server's reason) and
+   `GET /capabilities` per adapter. The task picker lists exactly the tasks the capabilities
+   advertise — with the current server that is the single default mock task named in its
+   `notes`; an adapter that advertises none shows "(adapter default)". Policies are limited to
+   the baselines the server accepts (`random`, `heuristic`).
+2. **Create, initialise and start** runs `POST /worlds` → `POST /worlds/{id}/init` →
+   `POST /worlds/{id}/start`, then opens `WS /worlds/{id}/stream`. The phase is shown in the
+   button while each call runs.
+3. Failures surface as sentences: a `409` explains that the world is not in a state that allows
+   the call, a `422` quotes the server's field message, a network failure says the server is
+   unreachable — always with the HTTP status. The same applies to live controls: a rejected
+   pause/step/speed becomes a dismissible banner over the world view.
+4. `GET /worlds` lists existing worlds with state, tick, population, seed and branch; **Attach**
+   connects to one without creating anything.
+5. The local in-browser synthetic fixture stays available as a button (and via
+   `?source=synthetic`) for renderer work without a server.
+
+`/worlds/{id}` metadata feeds the persistent provenance strip: data label (REAL vs
+SYNTHETIC/MOCK), adapter, branch, seed, world id, policy and live stream state.
+
+## Analytics screens
+
+Every screen reads the server; none computes a statistic locally. The panels and the exact
+payload fields they use are listed in [client_analytics.md](client_analytics.md).
+
+| screen | endpoints | headline |
+|---|---|---|
+| Civilization | `analytics`, `genealogy`, `communities` | population/resource trends (observed from the stream), lineage distribution, behavioural diversity, candidate communities, validated discoveries, civilization index |
+| Genealogy | `genealogy`, `history/births`, `branches` | lineage lifespans, agent pedigree, lineage table; filters by lineage, agent, generation and branch |
+| Communication | `communications` | symbol frequencies + entropy, MI vs each null, sender→receiver graph, response latency, temporal findings, candidate-protocol status |
+| Technology | `technologies` | canonical assembly designs, recurrence, persistence, duplicates; functional benefit only when a with/without comparison exists |
+| Timeline | `events`, `checkpoints`, `branches`, `analytics?branch_id=` | event browser, checkpoint creation, branch tree, per-branch composite comparison |
+| Laboratory | `experiments`, `export` | experiment creation (arms × seeds), experiment list, CSV/JSON/Parquet metric export |
+
+Screens fetch on mount, on branch change and on a 20 s poll, and expose a **Recompute** button.
+Each domain has four honest states: loading, error (server message + retry), `unavailable`
+(the server's own reason, never a zero or an empty table) and ok. A screen opened from the
+local fixture says so and offers the connection screen instead of inventing data.
+
+## Honesty UI
+
+- **Evidence badges** reproduce the analytics payload's `evidence_level` verbatim
+  (`observed_event`, `statistical_pattern`, `experimentally_validated`, `speculative`) with the
+  finding's `n` independent units when the payload supplies a test. Descriptive aggregates with
+  no test carry a neutral `descriptive` chip instead, never an evidence level they did not earn.
+- **Unavailable** is a first-class rendering: the reason from the payload is shown in place of
+  every missing metric. Nothing is shown as 0 for missing data.
+- **Civilization index** shows the composite value, coverage, every dimension's value/CI/source
+  or its unavailable reason, the full weight table, and the payload's own label ("gameplay
+  index, not a scientific definition"). Missing dimensions are struck through, not counted.
+- **Validated discoveries** only counts findings whose payload says `experimentally_validated`;
+  when there are none the panel says so and lists how many findings sit at lower levels.
+- **Provenance strip** is on every screen: REAL/SYNTHETIC/MOCK, adapter, branch, seed, world and
+  stream state; the world view carries the same information in its data-label banner.
+
+## Charts
+
+[uPlot](https://github.com/leeoniya/uPlot) (~48 kB minified, canvas, first-party TypeScript
+types) is the single charting library. Against the alternatives for this screen set — Recharts
+and Chart.js (SVG or canvas with a React/DOM layer per point), D3 (unbounded flexibility but no
+ready performant time-series component), and hand-rolled canvas — uPlot gives the best
+points-per-millisecond and flat memory for the population/resource trends and keeps the bundle
+small enough that the world renderer's load time is unaffected. Small bespoke graphics (the MI
+vs-null dot plot, lineage lifespans, branch tree) are plain SVG because they are a handful of
+shapes, not series.
+
 ## Data sources
 
 ### Synthetic fixture (`source=synthetic`)
@@ -127,20 +209,25 @@ and controls needs CORS on the server or a dev proxy. Without it the stream stil
 
 ## Tests
 
-- `client/src/**/*.test.ts` (Vitest, 48 tests): IdIndex, TickBuffer ordering/eviction/memory
+- `client/src/**/*.test.ts` (Vitest, 59 tests): IdIndex, TickBuffer ordering/eviction/memory
   budget/reset, interpolation (lerp, snap, fade, non-mutation), playback clock, event log,
   genealogy, WorldModel ingest + inspector detail + region census, camera round-trips and
   zoom-at-cursor in both projections, texture matrix vs camera, culling and picking, LOD
   thresholds and hysteresis, lineage palette distinctness, terrain painter determinism,
   synthetic determinism and invariants, envelope decoding (keyframes, deltas, grid deltas,
-  events, status, malformed input), WebSocket gap/resync/reconnect/backoff and REST controls.
-- `client/e2e/*.spec.ts` (Playwright, 19 tests, Chromium + SwiftShader): rendering smoke with
+  events, status, malformed input), WebSocket gap/resync/reconnect/backoff and REST controls,
+  analytics envelope unwrapping (unavailable never becomes zero), API error wording, URL
+  session parsing and the live series sampler.
+- `client/e2e/*.spec.ts` (Playwright, 23 tests, Chromium + SwiftShader): rendering smoke with
   pixel statistics, pause/step/speed wiring, agent selection and inspector fields, region
   selection, feed links, wheel/drag/keyboard camera, follow, isometric, overlay toggles and
-  forced LOD, scrubber review mode, stub screens ("No data yet", no percentages), a mock
-  server for streaming + gap resync + reconnection with `last_seq`, 10k agents on a 256 map
-  with LOD transitions, axe-core (no serious/critical violations) on the world and a stub
-  screen, keyboard reachability, and responsive layout at 390, 1024 and 1920 px.
+  forced LOD, scrubber review mode, the connection screen refusing to invent data for a local
+  fixture, **create → initialise → start → stream → inspect** against a mock REST+WS server,
+  **reconnection mid-session** with `last_seq` resume, analytics screens rendering captured
+  MOCK payloads with evidence badges/provenance/unavailable states, a 422 lifecycle rejection
+  shown as a human message, 10k agents on a 256 map with LOD transitions, axe-core, keyboard
+  reachability, and responsive layout at 390, 1024 and 1920 px. CI runs the full suite
+  (`.github/workflows/eng3.yml`, ~2 min locally, 25 min job budget).
 
 Test files live under `client/` rather than `tests/client/` because Vite and Playwright resolve
 `vitest` and `@playwright/test` from the importing file's directory; the client's
@@ -151,7 +238,14 @@ Test files live under `client/` rather than `tests/client/` because Vite and Pla
 - Software-rendered Chromium on a CPU-only VM caps frame rate well below 60 FPS even for small
   populations; see `client_benchmarks.md`. No representative-GPU measurement has been made.
 - The timeline scrubs only the client's in-memory tick buffer (memory-budgeted, 8–512 frames);
-  checkpoints, branches and server-side replay are not wired yet.
+  server-side replay of a checkpoint into the renderer is not wired (the Timeline screen does
+  create checkpoints, browse branches and compare branch analytics).
+- Population/resource trends are sampled from the stream in the browser (≤1 Hz, 2,400 points);
+  they are observed series, not server-computed history. A reload starts a new series.
+- `GET /adapters` does not advertise the mock adapter's full task list (only the default task in
+  `capabilities.notes`), so the task picker shows the advertised default until the server adds a
+  structured list. Genealogy loads at most 5,000 birth rows into the pedigree; the table and
+  counts come from the analytics payload over the full store.
 - Lineage in the synthetic fixture is supplied by the fixture; from a server it comes from the
   `lineage_id` visual field when present, otherwise it is unknown (genealogy still works from
   observed births).

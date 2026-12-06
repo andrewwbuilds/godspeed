@@ -3,7 +3,9 @@ import { expect, type Page } from '@playwright/test';
 export async function openWorld(page: Page, query = ''): Promise<void> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`/${query}`);
+  const q = query || '?source=synthetic';
+  const withSource = /(?:^|[?&])(source|world|url)=/.test(q) ? q : `${q}&source=synthetic`;
+  await page.goto(`/${withSource}`);
   await page.waitForFunction(() => window.__godseed?.ready() === true, null, { timeout: 30_000 });
   (page as unknown as { __errors: string[] }).__errors = errors;
 }

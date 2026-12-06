@@ -1,0 +1,1 @@
+[{"branch_id":"br-cd6b9c3669c7","world_id":4,"name":"root","parent_branch_id":null,"parent_checkpoint_id":null,"fork_tick":0,"created_at":1796526273.2910118,"experiment_id":null,"seed":11,"config_hash":"2aebd4d1e542100c","policy_mode":"frozen","checkpoints":[],"interventions":[],"children":[],"live":true,"parent_deleted":false,"mock":true,"data_label":"SYNTHETIC"}]
