@@ -679,3 +679,6 @@ def summary(
             "unavailable": [] if len(findings) == 2 else ["functional_association"],
         }
     )
+
+
+DETECTORS = (detect_recurring_designs, detect_functional_association)

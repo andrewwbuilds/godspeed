@@ -594,3 +594,16 @@ def summary(
         "lineages": top.to_dicts(),
         "findings": [f.to_dict() for f in extinction_findings(g, store, max_findings)],
     }
+
+
+def detect_lineage_extinctions(
+    store: EventStore, *, vocab: Vocabulary = DEFAULT_VOCAB, max_findings: int = 50, **_: Any
+) -> list[Finding] | None:
+    """Pipeline adapter: observed-event extinction findings, or None without birth data."""
+    g = build(store, vocab)
+    if g is None:
+        return None
+    return extinction_findings(g, store, max_findings=max_findings)
+
+
+DETECTORS = (detect_lineage_extinctions,)

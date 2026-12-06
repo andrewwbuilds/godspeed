@@ -98,6 +98,8 @@ def run(
             continue
         if f is None:
             skipped[name] = "unavailable: required events absent"
+        elif isinstance(f, list | tuple):
+            found.extend(f)
         else:
             found.append(f)
     stages["detect"] = time.perf_counter() - t1

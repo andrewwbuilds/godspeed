@@ -43,7 +43,7 @@ FINDING_DIMENSIONS: dict[str, tuple[tuple[str, str], ...]] = {
     "communication_functionality": (("communication", "candidate_signaling_protocol"),),
     "social_organization": (("social", "community_beyond_proximity"),),
     "economic_specialization": (("economic", "specialization"),),
-    "technological_functionality": (("technology", "functional_association"),),
+    "technological_functionality": (("assembly", "functional_association"),),
     "cultural_retention": (),  # needs a founder-removal experiment: see _cultural_retention
 }
 
@@ -193,7 +193,11 @@ def _cultural_retention(findings: Sequence[Finding]) -> Dimension:
         "removal; requires a controlled founder-removal experiment",
     )
     for f in findings:
-        if f.domain == "culture" and f.experiment is not None and f.outcome is Outcome.DETECTED:
+        if (
+            f.domain == "social_learning"
+            and f.experiment is not None
+            and f.outcome is Outcome.DETECTED
+        ):
             d.value = 1.0 if f.experiment.significant else 0.0
             d.evidence_level = f.evidence_level.value
             d.source = f"experiment {f.experiment.intervention}"
@@ -234,7 +238,7 @@ def _resilience(store, vocab) -> Dimension:
 
 
 def _innovation(findings: Sequence[Finding]) -> Dimension:
-    d = _finding_dimension("innovation", findings, {("technology", "recurring_designs")})
+    d = _finding_dimension("innovation", findings, {("assembly", "recurring_designs")})
     d.definition = (
         "fraction of worlds with recurring multi-part designs beyond the part-label shuffle null "
         "(per-world p < alpha); Clopper-Pearson CI over worlds"

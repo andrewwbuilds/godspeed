@@ -890,3 +890,6 @@ def summary(
             "founder_removal_template": founder_removal_template(variants[0]) if variants else None,
         }
     )
+
+
+DETECTORS = (detect_social_transmission,)
