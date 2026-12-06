@@ -1,0 +1,205 @@
+<!doctype html>
+<!-- Render probe (SYNTHETIC data). SOFTWARE-RENDERED on CPU-only machines: NOT REPRESENTATIVE.
+     Per frame: step + draw + forced GPU sync (readPixels / onSubmittedWorkDone / getImageData);
+     rAF runs at the browser's normal cadence. Query: ?mode=canvas|pixi-sprite|pixi-particle|caps&n=5000&pref=webgl|webgpu&warm=2000&ms=5000 -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>GODSEED render probe</title>
+<style>html,body{margin:0;background:#111;overflow:hidden}</style>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.js"></script>
+</head>
+<body>
+<script>
+const P = new URLSearchParams(location.search);
+const MODE = P.get("mode") || "canvas";
+const N = +(P.get("n") || 1000);
+const PREF = P.get("pref") || "webgl";
+const WARM = +(P.get("warm") || 2000);
+const MEASURE = +(P.get("ms") || 5000);
+const VW = 1280, VH = 720, MAP = 256, SEED = +(P.get("seed") || 0);
+const PALETTE = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6,
+  0xbcf60c, 0xfabebe, 0x008080, 0xe6beff, 0x9a6324, 0xfffac8, 0xaaffc3, 0xffffff];
+
+function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+function terrainCanvas(rand) {
+  const c = document.createElement("canvas");
+  c.width = c.height = MAP;
+  const ctx = c.getContext("2d");
+  const img = ctx.createImageData(MAP, MAP);
+  const g = 17, coarse = Array.from({length: g * g}, rand);
+  const biome = [[30, 60, 140], [60, 110, 190], [200, 190, 120], [70, 140, 60], [40, 100, 40],
+    [130, 130, 130]];
+  for (let y = 0; y < MAP; y++) for (let x = 0; x < MAP; x++) {
+    const gy = y / 16, gx = x / 16, y0 = gy | 0, x0 = gx | 0, fy = gy - y0, fx = gx - x0;
+    const v = coarse[y0 * g + x0] * (1 - fy) * (1 - fx) + coarse[(y0 + 1) * g + x0] * fy * (1 - fx)
+      + coarse[y0 * g + x0 + 1] * (1 - fy) * fx + coarse[(y0 + 1) * g + x0 + 1] * fy * fx;
+    const b = biome[[0.2, 0.35, 0.6, 0.8, 0.9].filter(t => v > t).length];
+    const i = (y * MAP + x) * 4;
+    img.data.set([b[0], b[1], b[2], 255], i);
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+function dotCanvas(color) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 6;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.beginPath(); ctx.arc(3, 3, 3, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = "#" + color.toString(16).padStart(6, "0");
+  ctx.beginPath(); ctx.arc(3, 3, 2, 0, 2 * Math.PI); ctx.fill();
+  return c;
+}
+
+function makeAgents(rand) {
+  const x = new Float32Array(N), y = new Float32Array(N), vx = new Float32Array(N);
+  const vy = new Float32Array(N), c = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    x[i] = rand() * VW; y[i] = rand() * VH;
+    vx[i] = (rand() - 0.5) * 2; vy[i] = (rand() - 0.5) * 2; c[i] = (rand() * 16) | 0;
+  }
+  return {x, y, vx, vy, c};
+}
+
+function step(a) {
+  for (let i = 0; i < N; i++) {
+    let nx = a.x[i] + a.vx[i], ny = a.y[i] + a.vy[i];
+    if (nx < 0 || nx > VW - 6) { a.vx[i] = -a.vx[i]; nx = a.x[i]; }
+    if (ny < 0 || ny > VH - 6) { a.vy[i] = -a.vy[i]; ny = a.y[i]; }
+    a.x[i] = nx; a.y[i] = ny;
+  }
+}
+
+function glInfo() {
+  const c = document.createElement("canvas");
+  const gl = c.getContext("webgl2") || c.getContext("webgl");
+  if (!gl) return {webgl: null};
+  const ext = gl.getExtension("WEBGL_debug_renderer_info");
+  return {
+    webgl: gl instanceof WebGL2RenderingContext ? "webgl2" : "webgl1",
+    renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+  };
+}
+
+async function gpuInfo() {
+  if (!("gpu" in navigator)) return {navigator_gpu: false};
+  try {
+    const ad = await navigator.gpu.requestAdapter();
+    if (!ad) return {navigator_gpu: true, adapter: null};
+    const info = ad.info || {};
+    return {navigator_gpu: true, adapter: {vendor: info.vendor, architecture: info.architecture,
+      device: info.device, description: info.description, fallback: !!info.isFallbackAdapter}};
+  } catch (e) { return {navigator_gpu: true, adapter: null, error: String(e)}; }
+}
+
+function pct(sorted, q) { return sorted[Math.floor(q * (sorted.length - 1))]; }
+
+function measure(frame, sync, extra) {
+  const deltas = [], cost = [];
+  let start = null, last = null, firstFrameMs = null;
+  const t0 = performance.now();
+  async function loop(now) {
+    window.__frames = (window.__frames || 0) + 1;
+    const c0 = performance.now();
+    frame();
+    await sync();
+    const c1 = performance.now();
+    if (firstFrameMs === null) firstFrameMs = c1 - c0;
+    if (now - t0 > WARM) {
+      if (start === null) start = now; else { deltas.push(now - last); cost.push(c1 - c0); }
+      last = now;
+    }
+    if (start !== null && now - start >= MEASURE) {
+      const d = [...deltas].sort((p, q) => p - q), c = [...cost].sort((p, q) => p - q);
+      const mean = (arr) => arr.reduce((p, q) => p + q, 0) / arr.length;
+      window.__result = {mode: MODE, n: N, frames: deltas.length,
+        mean_fps: 1000 / mean(deltas), p95_frame_ms: pct(d, 0.95),
+        mean_cost_ms: mean(cost), p95_cost_ms: pct(c, 0.95), first_frame_ms: firstFrameMs, ...extra};
+      return;
+    }
+    requestAnimationFrame(tick);
+  }
+  const tick = (now) => loop(now).catch((e) => { window.__result = {error: String(e && e.stack || e)}; });
+  requestAnimationFrame(tick);
+}
+
+async function main() {
+  let zstd = false;
+  try { new DecompressionStream("zstd"); zstd = true; } catch (e) { zstd = false; }
+  const info = {gl: glInfo(), gpu: MODE === "caps" ? await gpuInfo() : "not queried", ua: navigator.userAgent, apis: {zstd_decompression_stream: zstd,
+    websocket_stream: "WebSocketStream" in window, webtransport: "WebTransport" in window}};
+  if (MODE === "caps") { window.__result = info; return; }
+  const rand = rng(SEED + 1);
+  const terrain = terrainCanvas(rand);
+  const a = makeAgents(rand);
+  if (MODE === "canvas") {
+    const cv = document.createElement("canvas");
+    cv.width = VW; cv.height = VH; document.body.appendChild(cv);
+    const ctx = cv.getContext("2d", {alpha: false});
+    ctx.imageSmoothingEnabled = false;
+    const dots = PALETTE.map(dotCanvas);
+    const px = async () => { ctx.getImageData(0, 0, 1, 1); };
+    measure(() => {
+      step(a);
+      ctx.drawImage(terrain, 0, 0, VW, VH);
+      for (let i = 0; i < N; i++) ctx.drawImage(dots[a.c[i]], a.x[i] | 0, a.y[i] | 0);
+    }, px, {renderer: "canvas2d", sync: "getImageData 1x1", ...info});
+    return;
+  }
+  const app = new PIXI.Application();
+  await app.init({width: VW, height: VH, preference: PREF, antialias: false,
+    background: 0x111111, autoStart: false});
+  app.ticker.stop();
+  window.__stage = "pixi initialised";
+  document.body.appendChild(app.canvas);
+  const tex = PIXI.Texture.from(terrain);
+  tex.source.scaleMode = "nearest";
+  const ground = new PIXI.Sprite(tex);
+  ground.width = VW; ground.height = VH;
+  app.stage.addChild(ground);
+  const dot = PIXI.Texture.from(dotCanvas(0xffffff));
+  let sync;
+  if (MODE === "pixi-particle") {
+    const pc = new PIXI.ParticleContainer({dynamicProperties: {position: true}});
+    const parts = [];
+    for (let i = 0; i < N; i++) {
+      const p = new PIXI.Particle({texture: dot, x: a.x[i], y: a.y[i], tint: PALETTE[a.c[i]]});
+      pc.addParticle(p); parts.push(p);
+    }
+    app.stage.addChild(pc);
+    sync = () => { for (let i = 0; i < N; i++) { parts[i].x = a.x[i]; parts[i].y = a.y[i]; } };
+  } else {
+    const cont = new PIXI.Container();
+    const sprites = [];
+    for (let i = 0; i < N; i++) {
+      const s = new PIXI.Sprite(dot); s.tint = PALETTE[a.c[i]]; s.x = a.x[i]; s.y = a.y[i];
+      cont.addChild(s); sprites.push(s);
+    }
+    app.stage.addChild(cont);
+    sync = () => { for (let i = 0; i < N; i++) { sprites[i].x = a.x[i]; sprites[i].y = a.y[i]; } };
+  }
+  const buf = new Uint8Array(4);
+  let syncTimeouts = 0;
+  const gpuSync = app.renderer.gl
+    ? async () => { const gl = app.renderer.gl; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); }
+    : async () => {
+      const done = app.renderer.gpu.device.queue.onSubmittedWorkDone().then(() => true);
+      const ok = await Promise.race([done, new Promise((r) => setTimeout(() => r(false), 1000))]);
+      if (!ok) syncTimeouts++;
+    };
+  measure(() => { step(a); sync(); app.renderer.render(app.stage); }, gpuSync,
+    {renderer: `pixi ${PIXI.VERSION} ${app.renderer.name}`,
+     sync: app.renderer.gl ? "gl.readPixels 1x1" : "queue.onSubmittedWorkDone",
+     get sync_timeouts() { return syncTimeouts; }, ...info});
+}
+main().catch((e) => { window.__result = {error: String(e && e.stack || e)}; });
+</script>
+</body>
+</html>

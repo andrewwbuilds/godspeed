@@ -1,0 +1,14 @@
+# command: uv run -q --with numpy --with scipy --with scikit-learn python docs/analytics/probes/cmi_probe.py
+# date: 2026-12-05 (2026-12-06T00:53Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 56.1 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+SYNTHETIC | seed=20261207 | m: 16 symbols, y: 8 directions, o: 9 states; N=3000 per run; B=1000; nats
+redundant (receiver always sees d): mean I(m;y)=0.9378, mean plug-in I(m;y|o)=0.0744, shuffle-subtracted=0.0007, runs>95pct strata-null=1/10, runs>95pct global-null=0/10, null means strata=0.0737 global=0.1158
+complementary (receiver sees d w.p. 0.5): mean I(m;y)=1.0473, mean plug-in I(m;y|o)=0.6400, shuffle-subtracted=0.5728, runs>95pct strata-null=10/10, runs>95pct global-null=10/10, null means strata=0.0672 global=0.1121
+no message content (m random): mean I(m;y)=0.0182, mean plug-in I(m;y|o)=0.1318, shuffle-subtracted=-0.0012, runs>95pct strata-null=0/10, runs>95pct global-null=0/10, null means strata=0.1330 global=0.1329
+probe: multinomial logistic regression, one-hot features, leave-one-run-out over 10 runs, gain = logloss(o) - logloss(o,m) in nats/sample
+redundant: held-out gain mean=-0.0019 min=-0.0036 max=0.0010 (10 folds)
+complementary: held-out gain mean=0.4806 min=0.4662 max=0.5037 (10 folds)
+random m: held-out gain mean=-0.0020 min=-0.0035 max=-0.0001 (10 folds)

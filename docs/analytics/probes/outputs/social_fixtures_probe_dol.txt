@@ -1,0 +1,13 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py dol
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 1.7 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 5a. DOL = I(ind;task)/H(task) with individual-permutation and location-matched nulls (SYNTHETIC)
+random generalists: DOL=0.024 | global-perm null mean=0.027 p=0.890 | zone-matched null mean=0.028 p=0.932
+planted specialists (p=0.7): DOL=0.453 | global-perm null mean=0.027 p=0.002 | zone-matched null mean=0.056 p=0.002
+geography only: DOL=0.588 | global-perm null mean=0.027 p=0.002 | zone-matched null mean=0.588 p=0.435
+geography + planted within-zone preference: DOL=0.643 | global-perm null mean=0.027 p=0.002 | zone-matched null mean=0.513 p=0.002
+(section dol took 0.9s)
+

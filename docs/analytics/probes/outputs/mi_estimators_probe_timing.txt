@@ -1,0 +1,8 @@
+# command: uv run -q --with numpy --with scipy python docs/analytics/probes/mi_estimators_probe.py timing
+# date: 2026-12-05 (2026-12-06T01:24Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 3.0 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+N=10000: 1000 iid permutations of plug-in MI (17x9) in 0.19 s (single process, chunks of 100)
+N=100000: 1000 iid permutations of plug-in MI (17x9) in 2.20 s (single process, chunks of 100)

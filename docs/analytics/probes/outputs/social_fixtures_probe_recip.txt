@@ -1,0 +1,11 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py recip
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 5.9 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 4. reciprocity r and Garlaschelli-Loffredo rho (SYNTHETIC)
+directed G(n,m): r=0.0096 rho=-0.0004 nx.overall_reciprocity=0.0096 | directed-swap null r mean=0.0099 max=0.0144
+planted 40% reciprocation: r=0.5664 rho=0.5620 nx.overall_reciprocity=0.5664 | directed-swap null r mean=0.0174 max=0.0232
+(section recip took 5.0s)
+

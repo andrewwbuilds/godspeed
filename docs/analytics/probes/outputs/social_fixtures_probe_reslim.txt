@@ -1,0 +1,12 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py reslim
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 0.8 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 3b. resolution limit: ring of 30 K5 cliques joined by single edges (SYNTHETIC)
+gamma=1.0: nx louvain communities=17, leidenalg communities=17 (true cliques=30)
+gamma=2.0: nx louvain communities=30, leidenalg communities=30 (true cliques=30)
+Q(30 cliques)=0.8758  Q(15 merged pairs)=0.8879
+(section reslim took 0.0s)
+

@@ -1,0 +1,16 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py wl
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 0.8 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 6. WL hash collision vs exact canonical certificate (SYNTHETIC)
+C6 vs 2xC3: WL equal=True isomorphic=False nauty-certificate equal=False
+C8 vs 2xC4 (same degree seq): WL equal=True isomorphic=False nauty-certificate equal=False
+with uniform node labels: WL equal= True
+(section wl took 0.0s)
+
+#
+# stderr:
+# /home/user/.cache/uv/archive-v0/DmyPxo6X-H4gGYnx/lib/python3.11/site-packages/networkx/algorithms/graph_hashing.py:211: UserWarning: The hashes produced for graphs without node or edge attributes changed in v3.5 due to a bugfix (see documentation).
+#   node_labels = _init_node_labels(G, edge_attr, node_attr)

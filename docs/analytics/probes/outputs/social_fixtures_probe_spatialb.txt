@@ -1,0 +1,13 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py spatialb
+# date: 2026-12-05 (2026-12-06T01:17Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 163.1 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 2c. spatial confound after discarding a 50-tick burn-in (shared initial transient) (SYNTHETIC)
+[no social preference] full-track shift: Q_obs=0.179 null mean=0.170 p=0.010 | weighted Q_obs=0.126 null mean=0.112 p=0.010 | S_obs=34.9 null mean=33.6 max=34.5 p=0.010
+[no social preference] windowed shift w=30: Q_obs=0.179 null mean=0.182 p=0.822 | weighted Q_obs=0.126 null mean=0.120 p=0.010 | S_obs=34.9 null mean=33.9 max=34.7 p=0.010
+[planted 50 leader-follower pairs] full-track shift: Q_obs=0.202 null mean=0.187 p=0.010 | weighted Q_obs=0.126 null mean=0.113 p=0.010 | S_obs=139.9 null mean=36.0 max=39.5 p=0.010
+[planted 50 leader-follower pairs] windowed shift w=30: Q_obs=0.202 null mean=0.200 p=0.574 | weighted Q_obs=0.126 null mean=0.123 p=0.020 | S_obs=139.9 null mean=44.3 max=47.2 p=0.010
+(section spatialb took 162.0s)
+
