@@ -1,6 +1,12 @@
+import jax.numpy as jnp
 import numpy as np
+import pytest
 
+from contracts import StepInfo
+from learning.config import RewardConfig
 from learning.gae import compute_gae
+from learning.rewards import compute_reward
+from mocks.fixtures import FIXTURES, run_fixture
 
 G, LAM = 0.9, 0.8
 
@@ -123,3 +129,98 @@ def test_random_against_reference():
             rng.normal(size=T),
         )
         np.testing.assert_allclose(adv, ref, rtol=1e-4, atol=1e-5)
+
+
+# ---- Criterion 1.3: M0 fixtures (SYNTHETIC trajectories from mocks/fixtures.py) -------------
+
+
+U, DP, GM, V = 0.1, 1.0, 0.95, 0.5
+
+
+def _closed_form(alive, born, term, trunc):
+    """Hand-derived advantages for alive_only reward, constant V and lambda = 1:
+    a life segment of n transitions ending in death has return
+    G_k = U (1 - g^(m-1)) / (1 - g) - DP g^(m-1), with m = n - k transitions left; one ending
+    in truncation or at the rollout end has G_k = U (1 - g^m) / (1 - g) + g^m V."""
+    T, A = term.shape
+    adv = np.zeros((T, A))
+    segments = []
+    for a in range(A):
+        t = 0
+        while t < T:
+            if not alive[t, a]:
+                t += 1
+                continue
+            e = t
+            while True:
+                if term[e, a]:
+                    kind = "death"
+                    break
+                if trunc[e, a]:
+                    kind = "trunc"
+                    break
+                if e + 1 == T:
+                    kind = "open"
+                    break
+                if born[e + 1, a] or not alive[e + 1, a]:
+                    kind = "vanish"
+                    break
+                e += 1
+            n = e - t + 1
+            for k in range(n):
+                m = n - k
+                if kind in ("death", "vanish"):
+                    g = U * (1 - GM ** (m - 1)) / (1 - GM) - (
+                        DP * GM ** (m - 1) if kind == "death" else 0.0
+                    )
+                else:
+                    g = U * (1 - GM**m) / (1 - GM) + GM**m * V
+                adv[t + k, a] = g - V
+            segments.append((a, t, n, kind))
+            t = e + 1
+    return adv, segments
+
+
+@pytest.mark.parametrize("name", FIXTURES)
+def test_gae_on_m0_fixtures_matches_hand_computed_returns(name):
+    f = run_fixture(name, steps=40)
+    alive, born = f["alive"][:-1], f["born"][:-1]
+    term, trunc = f["terminated"][1:] & alive, f["truncated"][1:] & alive & ~f["terminated"][1:]
+    nxt = StepInfo(**{k: jnp.asarray(f[k][1:]) for k in StepInfo.__dataclass_fields__})
+    rewards = compute_reward(
+        RewardConfig(kind="alive_only", survival_utility=U, death_penalty=DP),
+        nxt,
+        jnp.asarray(alive),
+        jnp.asarray(f["energy"][:-1]),
+        GM,
+    )
+    values = np.where(alive, V, 0.0).astype(np.float32)
+    nv = np.append(values[1:], np.where(f["alive"][-1:], V, 0.0), axis=0).astype(np.float32)
+    adv, ret = compute_gae(
+        rewards,
+        values,
+        nv,
+        alive,
+        term,
+        trunc,
+        f["alive"][1:],
+        f["born"][1:],
+        np.full_like(values, V),
+        GM,
+        1.0,
+    )
+    expected, segments = _closed_form(alive, born, term, trunc)
+    np.testing.assert_allclose(np.asarray(adv), expected, atol=1e-5)
+    np.testing.assert_allclose(np.asarray(ret), np.where(alive, expected + V, 0.0), atol=1e-5)
+    kinds = {k for *_, k in segments}
+    assert "vanish" not in kinds
+    if name == "death_gap_birth":
+        first = {a: n for a, t, n, k in segments if t == 0}
+        assert first[0] == 8 and first[1] == 16  # slot i lives exactly 8 (i + 1) ticks
+        assert any(t > 0 for a, t, n, k in segments if a == 0)  # slot 0 reused after a gap
+    if name == "same_tick_death_birth":
+        assert bool(np.any(term & f["born"][1:]))
+    if name == "truncation_autoreset":
+        assert "trunc" in kinds and bool(np.any(trunc & f["born"][1:]))
+    if name == "all_dead":
+        assert not f["alive"][-1].any()
