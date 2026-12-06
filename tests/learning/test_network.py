@@ -223,3 +223,40 @@ def test_nan_guard_extreme_inputs_and_empty_sets():
     )
     for x in (m, out.log_prob, out.entropy, out.value):
         assert bool(jnp.all(jnp.isfinite(x)))
+
+
+def test_criterion_2_2_large_sample_masking_and_determined_heads():
+    """1e5 sampled actions, 0 invalid; fully determined heads give log-prob 0 and entropy 0;
+    gradients stay finite when all but one entry of every head is masked."""
+    n = 100_000
+    obs = random_obs(CFG, jax.random.PRNGKey(21), (n,), mask_p=0.3)
+    f, p = _apply(CFG), _params(CFG)
+    _, out = f(p, obs, zeros_memory(CFG, (n,)), jnp.zeros(n, bool), jax.random.PRNGKey(22))
+    assert int(jnp.sum(~action_is_valid(out.action, obs.action_mask))) == 0
+
+    m = 8
+    small = random_obs(CFG, jax.random.PRNGKey(23), (m,))
+    am = small.action_mask
+    only = small.replace(
+        action_mask=am.replace(
+            action_type=jnp.zeros_like(am.action_type).at[:, 1].set(True),
+            target_id=jnp.zeros_like(am.target_id).at[..., 3].set(True),
+            direction=jnp.zeros_like(am.direction).at[..., 2].set(True),
+            parameter=jnp.zeros_like(am.parameter).at[..., 1].set(True),
+            emitted_symbol=jnp.zeros_like(am.emitted_symbol).at[:, 5].set(True),
+        )
+    )
+    mem, reset = zeros_memory(CFG, (m,)), jnp.zeros(m, bool)
+    _, o = f(p, only, mem, reset, jax.random.PRNGKey(24))
+    np.testing.assert_array_less(jnp.abs(o.log_prob), 1e-6)
+    np.testing.assert_array_less(jnp.abs(o.entropy), 1e-6)
+    assert int(o.action.target_id[0]) == 3 and int(o.action.emitted_symbol[0]) == 5
+
+    net = ActorCritic(CFG)
+
+    def loss(params):
+        _, out = net.apply(params, only, mem, reset, None, action=o.action)
+        return jnp.sum(out.log_prob + out.entropy + out.value)
+
+    grads = jax.grad(loss)(p)
+    assert all(bool(jnp.all(jnp.isfinite(g))) for g in jax.tree.leaves(grads))
