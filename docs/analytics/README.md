@@ -110,6 +110,33 @@ SYNTHETIC fixtures:
    are missing; `social.community_method()` reports which one ran. `python-igraph` and `leidenalg`
    are added to the `analytics` extra for this reason.
 
+## Null selection (Exp 2 amendment v1, merged #17)
+
+`communication.choose_null` implements the amendment's selection table, fixed before any run is
+inspected:
+
+| design situation | null |
+|---|---|
+| any run with >= 2 evaluation episodes | **N1 episode-level permutation** (primary) |
+| single episode with T >= 10 * tau_hat | N2 circular shift of the whole series |
+| single episode with T < 10 * tau_hat | no admissible null: the analysis is reported unavailable |
+| block permutation (N3) | diagnostic; L = ceil(10 * tau_hat), reduces to N1 when L = T |
+| pre-registered i.i.d. permutation | never a primary test; computed only as a labelled diagnostic |
+
+tau_hat is Geyer's integrated autocorrelation time (`stats.geyer_tau`), and every finding records
+`null`, `tau_hat`, `n_episodes` and `n_samples` per world in `metrics["null_per_world"]`. The
+`>= 7/10 runs` criterion is reported as descriptive only.
+
+The gate is reproduced on this engine's estimators by
+`python benchmarks/emergence/null_gate.py --runs 200` →
+[null_calibration.md](null_calibration.md); measured FPR at alpha = 0.05 over 200 independent
+persistent-chain fixtures (32 episodes x 128 ticks, 199 permutations): **N1 episode 0.030 / 0.035**
+(stay 0.9 / 0.98), N2 whole-run shift 0.070 / 0.085, N2 per-episode shift 0.575 / 1.000, N3 block
+L=32 0.350 / 1.000, N3 block L=episode 0.120 / 0.495, i.i.d. permutation 1.000 / 1.000. Only N1
+passes the binomial gate at both persistence levels, which is why it is the primary null for
+message-vs-outcome statistics. `tests/emergence/test_persistence.py` asserts N1 stays inside the
+gate and that `choose_null` follows the table above.
+
 ## Known limits (measured, not projected)
 
 - The exposure-matched social nulls build a dense `[ticks, agents, 2]` position grid;

@@ -598,6 +598,95 @@ def cross_population(
 
 
 # ---------------------------------------------------------------------------------------------
+# null selection (Exp 2 amendment v1, docs/analytics/exp2_amendment_v1.md)
+NULL_CHOICES = ("episode", "circular", "block", "iid")
+
+
+def choose_null(n_obs: int, tau_hat: float, n_episodes: int, prefer: str | None = None) -> str:
+    """Pick the per-run null for a message-vs-outcome statistic, before any run is inspected.
+
+    * episodes >= 2  -> ``episode`` (N1): exchangeable evaluation episodes, exact under H0,
+      within-episode autocorrelation preserved, effective sample = number of episodes.
+    * single episode, T >= 10 * tau_hat -> ``circular`` (N2, whole-run shift).
+    * otherwise ``None`` (no admissible null): the analysis is reported unavailable rather than
+      given a p-value that cannot be trusted.
+    """
+    if prefer in (NULL_CHOICES if prefer else ()):
+        if prefer == "episode" and n_episodes >= 2:
+            return "episode"
+        if prefer in ("circular", "block") and n_obs >= 10 * max(1.0, tau_hat):
+            return prefer
+        if prefer == "iid":
+            # the pre-registered i.i.d. permutation is never admissible as a primary test; it is
+            # only ever computed as a labelled diagnostic, so fall through to the real rules
+            pass
+    if n_episodes >= 2:
+        return "episode"
+    if n_obs >= 10 * max(1.0, tau_hat):
+        return "circular"
+    return ""
+
+
+def _shift_series(v: np.ndarray, k: int) -> np.ndarray:
+    return np.roll(v, int(k))
+
+
+def _n_episodes(ticks: np.ndarray, episode_ticks: int | None) -> int:
+    """Episodes spanned by the observations: (max tick - min tick) // episode_ticks + 1."""
+    if not episode_ticks or ticks.size == 0:
+        return 1
+    return int((int(ticks.max()) - int(ticks.min())) // int(episode_ticks)) + 1
+
+
+def _episode_ids(g: pl.DataFrame, episode_ticks: int | None) -> np.ndarray | None:
+    if episode_ticks is None:
+        return None
+    return S.episode_labels(g["tick"].to_numpy(), int(episode_ticks))
+
+
+def _world_null_mi(
+    g: pl.DataFrame,
+    n_perm: int,
+    rng: np.random.Generator,
+    null: str,
+    episode_ticks: int | None,
+) -> tuple[float, np.ndarray, int]:
+    """Observed I(x;y) and its null distribution for one world under ``null``.
+
+    Returns (observed, null values, n_episodes).
+    """
+    x = g["symbol"].to_numpy()
+    y = g["context"].to_numpy()
+    stat = lambda a, b: S.mutual_information(a, b)  # noqa: E731
+    if null == "episode":
+        ep = _episode_ids(g, episode_ticks)
+        if ep is None:
+            raise ValueError("episode null needs episode_ticks")
+        obs, nv, _, k = S.episode_permutation_test(x, y, ep, n_perm, rng, stat)
+        return obs, nv, k
+    if null == "circular":
+        obs = float(S.mutual_information(x, y))
+        n = x.size
+        lo, hi = max(1, n // 10), max(2, (9 * n) // 10)
+        shifts = rng.integers(lo, hi, n_perm)
+        nv = np.array([S.mutual_information(_shift_series(x, k), y) for k in shifts])
+        return obs, nv, 0
+    if null == "block":
+        obs = float(S.mutual_information(x, y))
+        n = x.size
+        tau = S.geyer_tau(x)
+        block = int(max(np.ceil(10 * tau), 8))
+        nv = np.empty(n_perm)
+        for i in range(n_perm):
+            idx = S.block_permutation_indices(n, 1, rng, block)[0]
+            nv[i] = S.mutual_information(x[idx], y)
+        return obs, nv, 0
+    obs = float(S.mutual_information(x, y))
+    nv = np.array([S.mutual_information(rng.permutation(x), y) for _ in range(n_perm)])
+    return obs, nv, 0
+
+
+# ---------------------------------------------------------------------------------------------
 # detectors
 def _finding(store, kind, claim, tests, metrics, worlds, limitations=(), decision_rule="all"):
     detected = (
@@ -627,22 +716,69 @@ def _finding(store, kind, claim, tests, metrics, worlds, limitations=(), decisio
     )
 
 
-def _association_test(em: pl.DataFrame, alpha, n_perm, seed, min_messages, stratify_by_sender):
+def _association_test(
+    em: pl.DataFrame,
+    alpha,
+    n_perm,
+    seed,
+    min_messages,
+    stratify_by_sender,
+    episode_ticks=None,
+    null: str | None = None,
+):
+    """Per-world I(symbol; sender context) tests with the amendment's null selection."""
     rng = np.random.default_rng([seed, 1])
-    obs, nulls, worlds, mi_mm = [], [], [], []
+    obs, nulls, worlds, mi_mm, meta = [], [], [], [], []
     for (w,), g in em.group_by(["world_id"], maintain_order=True):
         if g.height < min_messages:
             continue
-        s, c = g["symbol"].to_numpy(), g["context"].to_numpy()
-        strata = g["sender"].to_numpy() if stratify_by_sender else None
-        o, null, _ = S.mi_permutation_test(s, c, n_perm, rng, strata=strata)
+        tau = S.geyer_tau(g["symbol"].to_numpy())
+        n_ep = _n_episodes(g["tick"].to_numpy(), episode_ticks)
+        chosen = choose_null(g.height, tau, n_ep, prefer=null)
+        if not chosen or chosen == "iid":
+            meta.append(
+                {
+                    "world_id": int(w),
+                    "null": chosen or None,
+                    "admissible": False,
+                    "tau_hat": tau,
+                    "n_episodes": n_ep,
+                    "n_samples": g.height,
+                }
+            )
+            continue
+        o, nv, k = _world_null_mi(g, n_perm, rng, chosen, episode_ticks)
         obs.append(o)
-        nulls.append(null)
+        nulls.append(nv)
         worlds.append(int(w))
-        mi_mm.append(S.mutual_information(s, c))
+        mi_mm.append(S.mutual_information(g["symbol"].to_numpy(), g["context"].to_numpy()))
+        meta.append(
+            {
+                "world_id": int(w),
+                "null": chosen,
+                "admissible": True,
+                "tau_hat": tau,
+                "n_episodes": k,
+                "n_samples": g.height,
+            }
+        )
     if not worlds:
         return None
-    null_name = "symbols permuted within sender" if stratify_by_sender else "symbols permuted"
+    null_name = {
+        "episode": "episode-level permutation: episodes' symbols paired with other episodes' "
+        "contexts, tick-aligned (Exp 2 amendment v1, N1)",
+        "circular": "circular shift of the whole message series (Exp 2 amendment v1, N2; admitted "
+        "only because T >= 10 tau_hat)",
+        "block": "contiguous block permutation with L = ceil(10 tau_hat) (Exp 2 amendment v1, N3)",
+        "iid": "i.i.d. shuffle (Exp 2 pre-registered null; diagnostic only)",
+    }[
+        meta[0]["null"]
+        if len(meta) == 1
+        else max(
+            (m["null"] for m in meta if m["null"]),
+            key=lambda x: sum(1 for m in meta if m["null"] == x),
+        )
+    ]
     t = S.world_permutation_test(
         "MI permutation test, Fisher-combined over worlds",
         "I(symbol; sender context) bits (plug-in)",
@@ -657,29 +793,103 @@ def _association_test(em: pl.DataFrame, alpha, n_perm, seed, min_messages, strat
         {
             "mi_bits_miller_madow_by_world": dict(zip(map(str, worlds), mi_mm, strict=True)),
             "mi_bits_excess_over_null": S.excess_over_null(obs, nulls).value,
+            "null_per_world": meta,
         },
     )
 
 
-def _beyond_own_test(rr: pl.DataFrame, alpha, n_perm, seed, min_messages):
+def _beyond_own_test(
+    rr: pl.DataFrame, alpha, n_perm, seed, min_messages, episode_ticks=None, null: str | None = None
+):
     rng = np.random.default_rng([seed, 2])
     rr = rr.drop_nulls(["response", "own_context", "symbol"])
-    obs, nulls, worlds, marg = [], [], [], []
+    obs, nulls, worlds, marg, meta = [], [], [], [], []
     for (w,), g in rr.group_by(["world_id"], maintain_order=True):
         if g.height < min_messages:
             continue
-        s, a, z = g["symbol"].to_numpy(), g["response"].to_numpy(), g["own_context"].to_numpy()
-        o, null, _ = S.cmi_permutation_test(s, a, z, n_perm, rng)
+        m = g["symbol"].to_numpy()
+        a = g["response"].to_numpy()
+        z = g["own_context"].to_numpy()
+        tau = S.geyer_tau(m)
+        n_ep = _n_episodes(g["tick"].to_numpy(), episode_ticks)
+        chosen = choose_null(m.size, tau, n_ep, prefer=null)
+        if not chosen or chosen == "iid":
+            meta.append(
+                {
+                    "world_id": int(w),
+                    "null": chosen or None,
+                    "admissible": False,
+                    "tau_hat": tau,
+                    "n_episodes": n_ep,
+                    "n_samples": m.size,
+                }
+            )
+            continue
+        if chosen == "episode":
+            ep = S.episode_labels(g["tick"].to_numpy(), int(episode_ticks))
+            lab, k = S.encode(ep)
+            ms = [m[lab == e] for e in range(k)]
+            as_ = [a[lab == e] for e in range(k)]
+            zs = [z[lab == e] for e in range(k)]
+            stat = lambda x, y, c: S.conditional_mutual_information(x, y, c)  # noqa: E731
+            o = float(np.mean([stat(ms[i], as_[i], zs[i]) for i in range(k)]))
+            nv = np.empty(n_perm)
+            for b in range(n_perm):
+                perm = rng.permutation(k)
+                while k > 1 and np.array_equal(perm, np.arange(k)):
+                    perm = rng.permutation(k)
+                vals = []
+                for i in range(k):
+                    x = ms[i]
+                    j = perm[i]
+                    n = min(x.size, as_[j].size, zs[j].size)
+                    if n >= 2:
+                        vals.append(stat(x[:n], as_[j][:n], zs[j][:n]))
+                nv[b] = float(np.mean(vals)) if vals else np.nan
+            nv = nv[np.isfinite(nv)]
+            n_eps = k
+        elif chosen == "circular":
+            o, nv, _ = S.cmi_permutation_test(m, a, z, n_perm, rng)
+            n_eps = 0
+        else:  # block: permute symbols in contiguous blocks, keep context aligned
+            o = float(S.conditional_mutual_information(m, a, z))
+            block = int(max(np.ceil(10 * tau), 8))
+            nv = np.empty(n_perm)
+            for b in range(n_perm):
+                idx = S.block_permutation_indices(m.size, 1, rng, block)[0]
+                nv[b] = S.conditional_mutual_information(m[idx], a, z)
+            n_eps = 0
         obs.append(o)
-        nulls.append(null)
+        nulls.append(nv)
         worlds.append(int(w))
-        marg.append(S.mutual_information(s, a))
+        marg.append(S.mutual_information(m, a))
+        meta.append(
+            {
+                "world_id": int(w),
+                "null": chosen,
+                "admissible": True,
+                "tau_hat": tau,
+                "n_episodes": n_eps,
+                "n_samples": m.size,
+            }
+        )
     if not worlds:
         return None
+    chosen = max(
+        (mm["null"] for mm in meta if mm["null"]),
+        key=lambda x: sum(1 for mm in meta if mm["null"] == x),
+    )
+    null_names = {
+        "episode": "episode-level permutation of symbols against other episodes' responses and "
+        "own contexts (Exp 2 amendment v1, N1)",
+        "circular": "circular shift of the symbol series (Exp 2 amendment v1, N2; admitted only "
+        "because T >= 10 tau_hat)",
+        "block": "contiguous block permutation, L = ceil(10 tau_hat) (Exp 2 amendment v1, N3)",
+    }
     t = S.world_permutation_test(
         "conditional MI permutation test, Fisher-combined over worlds",
         "I(symbol; receiver response | receiver own context) bits",
-        "symbols permuted within strata of the receiver's own context",
+        null_names[chosen],
         obs,
         nulls,
         alpha,
@@ -690,6 +900,7 @@ def _beyond_own_test(rr: pl.DataFrame, alpha, n_perm, seed, min_messages):
         {
             "cmi_bits_by_world": dict(zip(map(str, worlds), obs, strict=True)),
             "marginal_mi_symbol_response_mm": dict(zip(map(str, worlds), marg, strict=True)),
+            "null_per_world": meta,
         },
     )
 
@@ -704,8 +915,21 @@ def detect_symbol_context_association(
     context_name: str | None = "local",
     min_messages: int = 20,
     stratify_by_sender: bool = True,
+    episode_ticks: int | None = None,
+    null: str | None = None,
 ) -> Finding | None:
-    key = ("comm.assoc", vocab, alpha, n_perm, seed, context_name, min_messages, stratify_by_sender)
+    key = (
+        "comm.assoc",
+        vocab,
+        alpha,
+        n_perm,
+        seed,
+        context_name,
+        min_messages,
+        stratify_by_sender,
+        episode_ticks,
+        null,
+    )
     r = store.memo(
         key,
         lambda: _association_test(
@@ -715,6 +939,8 @@ def detect_symbol_context_association(
             seed,
             min_messages,
             stratify_by_sender,
+            episode_ticks,
+            null,
         ),
     )
     if r is None:
@@ -742,10 +968,14 @@ def detect_information_beyond_own_observation(
     window: int = 5,
     min_messages: int = 20,
     range_radius: float | None = None,
+    episode_ticks: int | None = None,
+    null: str | None = None,
 ) -> Finding | None:
     def compute():
         rr = reception_responses(store, vocab, context_name, window, range_radius)
-        return None if rr.is_empty() else _beyond_own_test(rr, alpha, n_perm, seed, min_messages)
+        if rr.is_empty():
+            return None
+        return _beyond_own_test(rr, alpha, n_perm, seed, min_messages, episode_ticks, null)
 
     key = (
         "comm.beyond",
@@ -757,6 +987,8 @@ def detect_information_beyond_own_observation(
         window,
         min_messages,
         range_radius,
+        episode_ticks,
+        null,
     )
     r = store.memo(key, compute)
     if r is None:
@@ -787,6 +1019,8 @@ def detect_candidate_signaling_protocol(
     window: int = 5,
     min_messages: int = 20,
     range_radius: float | None = None,
+    episode_ticks: int | None = None,
+    null: str | None = None,
 ) -> Finding | None:
     a = detect_symbol_context_association(
         store,

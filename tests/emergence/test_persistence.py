@@ -90,3 +90,62 @@ def test_cue_measures_paired_with_speaker_entropy():
     # a routine-symbol population has a low CIC ceiling: one symbol dominates
     store2 = C.generate("null:correlated", seed=1).store()
     assert E.cue_measures(store2)["per_world"]["0"]["routine_symbol_share"] > 0
+
+
+# ---------------------------------------------------------------------------------------------
+# Exp 2 amendment v1 (docs/analytics/exp2_amendment_v1.md, merged as #17): episode-level
+# permutation is the primary null; N2 shift only for contiguous series with T >= 10*tau_hat;
+# ">= 7/10 runs" is descriptive only. The gate table is reproduced by
+# benchmarks/emergence/null_gate.py -> docs/analytics/null_calibration.md.
+def test_geyer_tau_estimates_persistence():
+    from emergence import stats as S
+
+    rng = np.random.default_rng(0)
+    iid = rng.integers(0, 17, 4096)
+    chain = np.empty(4096, dtype=np.int64)
+    chain[0] = 0
+    for i in range(1, 4096):
+        chain[i] = chain[i - 1] if rng.random() < 0.9 else rng.integers(0, 17)
+    assert S.geyer_tau(iid) < 1.5
+    # 1 + 2*stay/(1-stay) for a self-transition probability of 0.9
+    assert S.geyer_tau(chain) == pytest.approx(19, abs=6)
+
+
+def test_null_selection_follows_the_amendment_rules():
+    from emergence import communication as E
+
+    assert E.choose_null(n_obs=4096, tau_hat=32, n_episodes=32) == "episode"
+    assert E.choose_null(n_obs=4096, tau_hat=32, n_episodes=1) == "circular"
+    assert E.choose_null(n_obs=128, tau_hat=32, n_episodes=1) == ""  # T < 10*tau: no null
+    assert E.choose_null(n_obs=4096, tau_hat=32, n_episodes=32, prefer="iid") == "episode"
+    assert E.choose_null(n_obs=128, tau_hat=32, n_episodes=1, prefer="episode") == ""
+
+
+def test_episode_null_is_calibrated_at_evaluation_shape():
+    """Reproduces the amendment's gate: N1 at 32 episodes x 128 ticks, alpha 0.05."""
+    import numpy as np
+
+    from emergence import stats as S
+    from mocks.analytics_fixtures import persistence as P
+
+    flags = 0
+    n_runs = 200
+    for r in range(n_runs):
+        bundle = P.generate(
+            "null:independent", seed=900_000 + r, n_worlds=1, stay=0.9, n_agents=4, n_ticks=32 * 128
+        )
+        store = bundle.store()
+        em = E.emissions_with_context(store).drop_nulls(["context"])
+        ep = S.episode_labels(em["tick"].to_numpy(), 128)
+        assert ep.max() + 1 == 32
+        _, _, p, k = S.episode_permutation_test(
+            em["symbol"].to_numpy(),
+            em["context"].to_numpy(),
+            ep,
+            199,
+            np.random.default_rng(r),
+            S.mutual_information,
+        )
+        assert k == 32
+        flags += int(p < 0.05)
+    assert 4 <= flags <= 25, f"N1 FPR {flags}/{n_runs} outside the binomial gate"

@@ -454,3 +454,88 @@ def by_adjust(pvalues: Sequence[float]) -> list[float]:
         running = min(running, p[idx] * m * c / rank)
         adj[idx] = min(1.0, running)
     return [float(x) for x in adj]
+
+
+def geyer_tau(values, max_lag: int | None = None) -> float:
+    """Integrated autocorrelation time tau = 1 + 2 sum_k rho_k with Geyer's initial positive
+    sequence truncation (stop at the first pair k with rho_2k + rho_2k+1 <= 0).
+
+    Applied to the discrete series itself (coded as integers). For a two-state persistent chain
+    with self-transition probability ``stay`` this returns 1 + 2*stay/(1-stay), i.e. about twice
+    the mean run length, which is deliberately conservative when sizing blocks or deciding whether
+    a circular shift is admissible (Exp 2 amendment v1 §2, N2/N3).
+    """
+    v = np.asarray(values)
+    if v.size < 3:
+        return 1.0
+    if not np.issubdtype(v.dtype, np.number) or v.dtype.kind in "USbO":
+        v, _ = encode(v)
+    x = np.asarray(v, dtype=np.float64)
+    x = x - x.mean()
+    n = x.size
+    var = float(x.dot(x) / n)
+    if var <= 0:
+        return 1.0
+    max_lag = max_lag or max(2, n // 2)
+    taus = []
+    for k in range(0, max_lag - 1, 2):
+        r0 = float(x[: n - k].dot(x[k:]) / n)
+        r1 = float(x[: n - k - 1].dot(x[k + 1 :]) / n) if n - k - 1 > 0 else 0.0
+        gamma = (r0 + r1) / var
+        if gamma <= 0:
+            break
+        taus.append(gamma)
+    return float(max(1.0, -1.0 + 2.0 * sum(taus)))
+
+
+def episode_labels(ticks, episode_length: int) -> np.ndarray:
+    """Contiguous episode index per observation: floor((tick - min) / episode_length)."""
+    t = np.asarray(ticks, dtype=np.int64)
+    if t.size == 0:
+        return np.zeros(0, dtype=np.int64)
+    if episode_length <= 0:
+        raise ValueError("episode_length must be positive")
+    return (t - t.min()) // int(episode_length)
+
+
+def episode_permutation_test(
+    x, y, episodes, n_perm: int, rng: np.random.Generator, statistic, alternative: str = "greater"
+):
+    """Episode-level permutation null (Exp 2 amendment v1, N1).
+
+    Pairs episode *i*'s ``x`` series with episode ``j``'s ``y`` series (tick-aligned, truncated to
+    the shorter episode), averaged over episodes and over pooled across episodes. Episodes are
+    exchangeable under H0, so the null is exact up to Monte Carlo error, within-episode
+    autocorrelation is preserved exactly, and the effective sample is the number of episodes, not
+    the number of ticks.
+
+    ``statistic(x, y) -> float`` accepts two 1-D arrays of equal length. Returns
+    ``(observed, null, p, n_episodes)``.
+    """
+    x = np.asarray(x)
+    y = np.asarray(y)
+    episodes = np.asarray(episodes)
+    n = min(x.size, y.size, episodes.size)
+    x, y, episodes = x[:n], y[:n], episodes[:n]
+    lab, k = encode(episodes)
+    if k < 2:
+        return float("nan"), np.zeros(0), float("nan"), 0
+    xs = [x[lab == e] for e in range(k)]
+    ys = [y[lab == e] for e in range(k)]
+    obs = float(np.mean([statistic(a, b[: a.size]) for a, b in zip(xs, ys, strict=True)]))
+    null = np.empty(n_perm, dtype=np.float64)
+    for b in range(n_perm):
+        perm = rng.permutation(k)
+        while k > 1 and np.array_equal(perm, np.arange(k)):  # never pair an episode with itself
+            perm = rng.permutation(k)
+        vals = []
+        for i in range(k):
+            a = xs[i]
+            c = ys[perm[i]][: a.size]
+            m = min(a.size, c.size)
+            if m >= 2:
+                vals.append(statistic(a[:m], c[:m]))
+        null[b] = float(np.mean(vals)) if vals else np.nan
+    null = null[np.isfinite(null)]
+    p = permutation_pvalue(obs, null, alternative) if null.size else float("nan")
+    return obs, null, p, k
