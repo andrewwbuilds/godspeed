@@ -62,16 +62,31 @@ def main() -> None:
 
     env = make_env("cue_memory", cue_delay=args.delay)
     ep = env.cfg.max_steps
-    out = {"meta": {"task": "cue_memory", "env_config": dataclasses.asdict(env.cfg),
-                    "args": vars(args), "success": "food_consumed > 0 in the episode",
-                    "chance": 0.5, "unit": "independent training run",
-                    "data_label": "REAL (mock environment)"}, "arms": {}}
+    out = {
+        "meta": {
+            "task": "cue_memory",
+            "env_config": dataclasses.asdict(env.cfg),
+            "args": vars(args),
+            "success": "food_consumed > 0 in the episode",
+            "chance": 0.5,
+            "unit": "independent training run",
+            "data_label": "REAL (mock environment)",
+        },
+        "arms": {},
+    }
     for arm, recurrent in (("recurrent_ppo", True), ("feedforward_ppo", False)):
         cfg = TrainConfig(
             agent=SMALL.replace(recurrent=recurrent),
-            ppo=PPOConfig(num_worlds=args.worlds, num_slots=1, rollout_len=2 * ep, seq_len=ep,
-                          num_epochs=4, num_minibatches=4, lr=args.lr,
-                          total_updates=args.updates),
+            ppo=PPOConfig(
+                num_worlds=args.worlds,
+                num_slots=1,
+                rollout_len=2 * ep,
+                seq_len=ep,
+                num_epochs=4,
+                num_minibatches=4,
+                lr=args.lr,
+                total_updates=args.updates,
+            ),
         )
         train = jax.jit(make_train(cfg, env, args.updates))
         succ, curves = [], []
@@ -88,12 +103,21 @@ def main() -> None:
                 a, mem, _ = act(st, obs, mem, k, reset=info.born)
                 return a, mem
 
-            r = evaluate_policy(env, pfn, jax.random.PRNGKey(EVAL_SEED_OFFSET + seed),
-                                args.eval_worlds, ep, cfg.agent.hidden_size)
+            r = evaluate_policy(
+                env,
+                pfn,
+                jax.random.PRNGKey(EVAL_SEED_OFFSET + seed),
+                args.eval_worlds,
+                ep,
+                cfg.agent.hidden_size,
+            )
             succ.append(float(np.mean(r["food_per_slot"] > 0)))
             print(arm, seed, "success", succ[-1], flush=True)
-        out["arms"][arm] = {"success_rate": ci95(succ), "wall_clock_s": time.time() - t0,
-                            "food_per_tick_curves": curves}
+        out["arms"][arm] = {
+            "success_rate": ci95(succ),
+            "wall_clock_s": time.time() - t0,
+            "food_per_tick_curves": curves,
+        }
     rec = out["arms"]["recurrent_ppo"]["success_rate"]["runs"]
     ff = out["arms"]["feedforward_ppo"]["success_rate"]["runs"]
     out["welch_recurrent_minus_feedforward"] = welch_t(rec, ff)

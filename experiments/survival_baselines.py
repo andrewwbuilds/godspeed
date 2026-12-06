@@ -31,8 +31,17 @@ from learning.train import make_train
 from mocks import make_env
 
 EVAL_SEED_OFFSET = 10_000
-T_CRIT_95 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571, 7: 2.447, 8: 2.365, 9: 2.306,
-             10: 2.262}
+T_CRIT_95 = {
+    2: 12.706,
+    3: 4.303,
+    4: 3.182,
+    5: 2.776,
+    6: 2.571,
+    7: 2.447,
+    8: 2.365,
+    9: 2.306,
+    10: 2.262,
+}
 
 
 def train_config(env, recurrent: bool, args) -> TrainConfig:
@@ -68,8 +77,12 @@ def evaluate_policy(env, policy_fn, key, num_worlds: int, ticks: int, hidden: in
             action, mem = policy_fn(ka, obs, info, state, mem)
             state, nobs, ninfo = env.step_batch(state, action, ks)
             mem = jnp.where((ninfo.terminated | ninfo.born)[..., None], 0.0, mem)
-            out = (ninfo.food_consumed.sum(-1), ninfo.terminated.sum(-1), info.alive.sum(-1),
-                   jnp.where(ninfo.terminated, info.age + 1, 0).sum(-1))
+            out = (
+                ninfo.food_consumed.sum(-1),
+                ninfo.terminated.sum(-1),
+                info.alive.sum(-1),
+                jnp.where(ninfo.terminated, info.age + 1, 0).sum(-1),
+            )
             return (state, nobs, ninfo, mem), out
 
         (_, _, info_T, _), (food, deaths, alive, life) = jax.lax.scan(
@@ -96,16 +109,22 @@ def ci95(values) -> dict:
     n = v.size
     sd = float(v.std(ddof=1)) if n > 1 else 0.0
     half = T_CRIT_95.get(n, 1.96) * sd / np.sqrt(n) if n > 1 else 0.0
-    return {"mean": float(v.mean()), "ci95": float(half), "sd": sd, "n": n,
-            "runs": [float(x) for x in v]}
+    return {
+        "mean": float(v.mean()),
+        "ci95": float(half),
+        "sd": sd,
+        "n": n,
+        "runs": [float(x) for x in v],
+    }
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", default="food_collection")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
-    ap.add_argument("--arms", nargs="+", default=["recurrent_ppo", "feedforward_ppo", "random",
-                                                  "heuristic"])
+    ap.add_argument(
+        "--arms", nargs="+", default=["recurrent_ppo", "feedforward_ppo", "random", "heuristic"]
+    )
     ap.add_argument("--updates", type=int, default=60)
     ap.add_argument("--worlds", type=int, default=16)
     ap.add_argument("--rollout-len", type=int, default=128)
@@ -120,13 +139,21 @@ def main() -> None:
 
     env = make_env(args.task)
     ticks = env.cfg.max_steps
-    results: dict = {"meta": {
-        "task": args.task, "env_config": dataclasses.asdict(env.cfg), "args": vars(args),
-        "eval_ticks": ticks, "jax": jax.__version__, "backend": jax.default_backend(),
-        "cpu_count": os.cpu_count(), "machine": platform.machine(),
-        "unit": "independent run (training seed for PPO arms, evaluation seed for baselines)",
-        "data_label": "REAL (mock environment)",
-    }, "arms": {}}
+    results: dict = {
+        "meta": {
+            "task": args.task,
+            "env_config": dataclasses.asdict(env.cfg),
+            "args": vars(args),
+            "eval_ticks": ticks,
+            "jax": jax.__version__,
+            "backend": jax.default_backend(),
+            "cpu_count": os.cpu_count(),
+            "machine": platform.machine(),
+            "unit": "independent run (training seed for PPO arms, evaluation seed for baselines)",
+            "data_label": "REAL (mock environment)",
+        },
+        "arms": {},
+    }
     hidden = SMALL.hidden_size
 
     for arm in args.arms:
@@ -139,11 +166,25 @@ def main() -> None:
                 cfg = train_config(env, arm == "recurrent_ppo", args)
                 train = jax.jit(make_train(cfg, env, args.updates))
                 st, _, metrics = train(jax.random.PRNGKey(seed))
-                curves.append({k: np.asarray(v).tolist() for k, v in metrics.items()
-                               if k in ("food_per_tick", "mean_alive", "reward_per_tick",
-                                        "entropy", "approx_kl", "clip_frac",
-                                        "explained_variance", "grad_norm", "nan_skips",
-                                        "mean_lifetime_at_death")})
+                curves.append(
+                    {
+                        k: np.asarray(v).tolist()
+                        for k, v in metrics.items()
+                        if k
+                        in (
+                            "food_per_tick",
+                            "mean_alive",
+                            "reward_per_tick",
+                            "entropy",
+                            "approx_kl",
+                            "clip_frac",
+                            "explained_variance",
+                            "grad_norm",
+                            "nan_skips",
+                            "mean_lifetime_at_death",
+                        )
+                    }
+                )
                 st = st.replace(
                     config=cfg.replace(
                         ppo=dataclasses.replace(cfg.ppo, num_worlds=args.eval_worlds)
@@ -155,9 +196,11 @@ def main() -> None:
                     a, m, _ = act(st, obs, mem, k, reset=info.born)
                     return a, m
             elif arm == "random":
+
                 def pfn(k, obs, info, state, mem):
                     return random_policy(k, obs), mem
             elif arm == "heuristic":
+
                 def pfn(k, obs, info, state, mem):
                     return heuristic_policy(k, obs, state, env.cfg), mem
             else:

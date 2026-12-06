@@ -15,5 +15,16 @@ Entry point for orchestration is :mod:`learning.api`. Module map:
 * ``learning.comm``: communication-channel ablations
 """
 
-__all__ = ["api", "checkpoint", "comm", "config", "gae", "policy", "ppo", "rewards", "rollout",
-           "train", "types"]
+__all__ = [
+    "api",
+    "checkpoint",
+    "comm",
+    "config",
+    "gae",
+    "policy",
+    "ppo",
+    "rewards",
+    "rollout",
+    "train",
+    "types",
+]
