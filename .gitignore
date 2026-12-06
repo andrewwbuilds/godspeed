@@ -223,3 +223,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Server runtime data (event store, checkpoints, exports) and local artifacts
+/data/
+
+# Experiment-1 checkpoints are regenerable; keep them out of git
+benchmarks/learning/results/exp1/checkpoints/

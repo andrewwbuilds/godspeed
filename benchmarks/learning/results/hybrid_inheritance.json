@@ -1,0 +1,598 @@
+{
+  "command": "python -m experiments.exp2.hybrid_inheritance --seeds 0 1 2 3 4 --generations 40",
+  "summary": {
+    "cultural_control": {
+      "trait_mean_timeavg": {
+        "mean": 0.9434105157852173,
+        "sd": 0.11875977382433718
+      },
+      "trait_var_timeavg": {
+        "mean": 0.03434688337147236,
+        "sd": 0.02458791322646148
+      },
+      "trait_mean_final": {
+        "mean": 0.9513672828674317,
+        "sd": 0.13369297610220687
+      },
+      "deaths_total": {
+        "mean": 9.0,
+        "sd": 2.9664793948382653
+      },
+      "births_total": {
+        "mean": 12.6,
+        "sd": 2.5768197453450252
+      },
+      "generations_with_a_death": {
+        "mean": 0.2,
+        "sd": 0.0632455532033676
+      },
+      "alive_end": {
+        "mean": 7.6,
+        "sd": 0.4898979485566356
+      },
+      "policy_divergence_first": {
+        "mean": 56.10896759033203,
+        "sd": 0.1261836744794365
+      },
+      "policy_divergence_mean": {
+        "mean": 56.18570251464844,
+        "sd": 0.03741340241840128
+      },
+      "policy_divergence_last": {
+        "mean": 56.22513046264648,
+        "sd": 0.03248604868979845
+      },
+      "birth_to_parent_birth_distance": {
+        "mean": 56.16495056152344,
+        "sd": 0.021342697464147277
+      },
+      "birth_to_parent_learned_distance": {
+        "mean": 56.17401275634766,
+        "sd": 0.021792266126214807
+      },
+      "kl_mean": {
+        "mean": 0.0012631843099370598,
+        "sd": 7.44699018446585e-05
+      },
+      "food_per_generation": {
+        "mean": 10.910000038146972,
+        "sd": 2.0626803851227327
+      },
+      "extinction_rate": 0.0,
+      "n": 5
+    },
+    "darwinian": {
+      "trait_mean_timeavg": {
+        "mean": 1.030180609226227,
+        "sd": 0.15846555578563756
+      },
+      "trait_var_timeavg": {
+        "mean": 0.031904741656035185,
+        "sd": 0.01741630924498573
+      },
+      "trait_mean_final": {
+        "mean": 1.1112500071525573,
+        "sd": 0.16879106964257726
+      },
+      "deaths_total": {
+        "mean": 10.6,
+        "sd": 2.870540018881465
+      },
+      "births_total": {
+        "mean": 13.6,
+        "sd": 1.2
+      },
+      "generations_with_a_death": {
+        "mean": 0.22999999999999998,
+        "sd": 0.07648529270389177
+      },
+      "alive_end": {
+        "mean": 7.0,
+        "sd": 2.0
+      },
+      "policy_divergence_first": {
+        "mean": 52.59755249023438,
+        "sd": 2.849523984994459
+      },
+      "policy_divergence_mean": {
+        "mean": 33.788378143310545,
+        "sd": 8.846119000175126
+      },
+      "policy_divergence_last": {
+        "mean": 22.8425085067749,
+        "sd": 12.458926539333701
+      },
+      "birth_to_parent_birth_distance": {
+        "mean": 6.767186546325684,
+        "sd": 0.0029030816673518813
+      },
+      "birth_to_parent_learned_distance": {
+        "mean": 6.826805114746094,
+        "sd": 0.015649777039883676
+      },
+      "kl_mean": {
+        "mean": 0.0012804122525267303,
+        "sd": 0.0003902168573738161
+      },
+      "food_per_generation": {
+        "mean": 8.360000133514404,
+        "sd": 2.635317967862792
+      },
+      "extinction_rate": 0.0,
+      "n": 5
+    },
+    "lamarckian": {
+      "trait_mean_timeavg": {
+        "mean": 1.030084455013275,
+        "sd": 0.13527228467325705
+      },
+      "trait_var_timeavg": {
+        "mean": 0.0348009672947228,
+        "sd": 0.028044035538943482
+      },
+      "trait_mean_final": {
+        "mean": 1.078572615981102,
+        "sd": 0.15369542362603728
+      },
+      "deaths_total": {
+        "mean": 12.2,
+        "sd": 6.49307323229917
+      },
+      "births_total": {
+        "mean": 14.2,
+        "sd": 4.915282290977803
+      },
+      "generations_with_a_death": {
+        "mean": 0.24499999999999997,
+        "sd": 0.10295630140987
+      },
+      "alive_end": {
+        "mean": 6.0,
+        "sd": 3.03315017762062
+      },
+      "policy_divergence_first": {
+        "mean": 52.597293090820315,
+        "sd": 2.8497406675962016
+      },
+      "policy_divergence_mean": {
+        "mean": 34.07657470703125,
+        "sd": 6.427185687817374
+      },
+      "policy_divergence_last": {
+        "mean": 18.15457191467285,
+        "sd": 13.739622801609649
+      },
+      "birth_to_parent_birth_distance": {
+        "mean": 6.822396945953369,
+        "sd": 0.015068257446970504
+      },
+      "birth_to_parent_learned_distance": {
+        "mean": 6.769108867645263,
+        "sd": 0.00174603540808735
+      },
+      "kl_mean": {
+        "mean": 0.0013188380049541592,
+        "sd": 0.000184497027526593
+      },
+      "food_per_generation": {
+        "mean": 9.63499994277954,
+        "sd": 3.156208228501489
+      },
+      "extinction_rate": 0.2,
+      "n": 5
+    }
+  },
+  "rows": [
+    {
+      "regime": "darwinian",
+      "seed": 0,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 49.0,
+      "trait_mean_timeavg": 1.1068092584609985,
+      "trait_var_timeavg": 0.0552075132727623,
+      "trait_mean_final": 1.1716209650039673,
+      "trait_sd_final": 0.19909992814064026,
+      "deaths_total": 8.0,
+      "births_total": 12.0,
+      "generations_with_a_death": 0.2,
+      "alive_end": 8.0,
+      "alive_mean": 439.575,
+      "extinct": false,
+      "generation_depth": 3,
+      "policy_divergence_first": 56.1628303527832,
+      "policy_divergence_mean": 44.24214553833008,
+      "policy_divergence_last": 38.33304977416992,
+      "birth_to_parent_birth_distance": 6.768324375152588,
+      "birth_to_parent_learned_distance": 6.836120128631592,
+      "kl_mean": 0.0016499139601364732,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 8.800000190734863
+    },
+    {
+      "regime": "darwinian",
+      "seed": 1,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 46.2,
+      "trait_mean_timeavg": 1.2520334720611572,
+      "trait_var_timeavg": 0.023042995482683182,
+      "trait_mean_final": 1.3211796283721924,
+      "trait_sd_final": 0.12360124289989471,
+      "deaths_total": 9.0,
+      "births_total": 13.0,
+      "generations_with_a_death": 0.15,
+      "alive_end": 8.0,
+      "alive_mean": 455.325,
+      "extinct": false,
+      "generation_depth": 3,
+      "policy_divergence_first": 55.90083694458008,
+      "policy_divergence_mean": 30.136577606201172,
+      "policy_divergence_last": 22.073156356811523,
+      "birth_to_parent_birth_distance": 6.770047664642334,
+      "birth_to_parent_learned_distance": 6.8165202140808105,
+      "kl_mean": 0.0012081977911293507,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 8.824999809265137
+    },
+    {
+      "regime": "darwinian",
+      "seed": 2,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 45.4,
+      "trait_mean_timeavg": 1.003807783126831,
+      "trait_var_timeavg": 0.025192510336637497,
+      "trait_mean_final": 1.0621368885040283,
+      "trait_sd_final": 0.07179329544305801,
+      "deaths_total": 9.0,
+      "births_total": 13.0,
+      "generations_with_a_death": 0.2,
+      "alive_end": 8.0,
+      "alive_mean": 467.3,
+      "extinct": false,
+      "generation_depth": 4,
+      "policy_divergence_first": 49.89067840576172,
+      "policy_divergence_mean": 42.413753509521484,
+      "policy_divergence_last": 35.44231033325195,
+      "birth_to_parent_birth_distance": 6.761603355407715,
+      "birth_to_parent_learned_distance": 6.800908088684082,
+      "kl_mean": 0.0015794478822499514,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 9.225000381469727
+    },
+    {
+      "regime": "darwinian",
+      "seed": 3,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 47.1,
+      "trait_mean_timeavg": 1.0220890045166016,
+      "trait_var_timeavg": 0.04829087853431702,
+      "trait_mean_final": 1.1848613023757935,
+      "trait_sd_final": 0.04393041878938675,
+      "deaths_total": 11.0,
+      "births_total": 15.0,
+      "generations_with_a_death": 0.225,
+      "alive_end": 8.0,
+      "alive_mean": 471.95,
+      "extinct": false,
+      "generation_depth": 3,
+      "policy_divergence_first": 49.81348419189453,
+      "policy_divergence_mean": 32.208778381347656,
+      "policy_divergence_last": 10.524064064025879,
+      "birth_to_parent_birth_distance": 6.768319129943848,
+      "birth_to_parent_learned_distance": 6.8397603034973145,
+      "kl_mean": 0.0014019988011568785,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 11.475000381469727
+    },
+    {
+      "regime": "darwinian",
+      "seed": 4,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 46.0,
+      "trait_mean_timeavg": 0.7661635279655457,
+      "trait_var_timeavg": 0.00778981065377593,
+      "trait_mean_final": 0.8164512515068054,
+      "trait_sd_final": 0.04889008775353432,
+      "deaths_total": 16.0,
+      "births_total": 15.0,
+      "generations_with_a_death": 0.375,
+      "alive_end": 3.0,
+      "alive_mean": 207.675,
+      "extinct": false,
+      "generation_depth": 3,
+      "policy_divergence_first": 51.219932556152344,
+      "policy_divergence_mean": 19.940635681152344,
+      "policy_divergence_last": 7.839962005615234,
+      "birth_to_parent_birth_distance": 6.767638206481934,
+      "birth_to_parent_learned_distance": 6.84071683883667,
+      "kl_mean": 0.0005625028279609978,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 3.4749999046325684
+    },
+    {
+      "regime": "lamarckian",
+      "seed": 0,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 47.8,
+      "trait_mean_timeavg": 1.0220698118209839,
+      "trait_var_timeavg": 0.06951996684074402,
+      "trait_mean_final": NaN,
+      "trait_sd_final": NaN,
+      "deaths_total": 20.0,
+      "births_total": 16.0,
+      "generations_with_a_death": 0.35,
+      "alive_end": 0.0,
+      "alive_mean": 335.475,
+      "extinct": true,
+      "generation_depth": -1,
+      "policy_divergence_first": 56.1628303527832,
+      "policy_divergence_mean": 37.34772491455078,
+      "policy_divergence_last": 0.0,
+      "birth_to_parent_birth_distance": 6.832270622253418,
+      "birth_to_parent_learned_distance": 6.771727085113525,
+      "kl_mean": 0.0012609504628926516,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 5.599999904632568
+    },
+    {
+      "regime": "lamarckian",
+      "seed": 1,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 46.2,
+      "trait_mean_timeavg": 1.2808473110198975,
+      "trait_var_timeavg": 0.018328499048948288,
+      "trait_mean_final": 1.3445844650268555,
+      "trait_sd_final": 0.04770432040095329,
+      "deaths_total": 19.0,
+      "births_total": 22.0,
+      "generations_with_a_death": 0.35,
+      "alive_end": 7.0,
+      "alive_mean": 445.5,
+      "extinct": false,
+      "generation_depth": 3,
+      "policy_divergence_first": 55.90083694458008,
+      "policy_divergence_mean": 25.565523147583008,
+      "policy_divergence_last": 11.087786674499512,
+      "birth_to_parent_birth_distance": 6.820342540740967,
+      "birth_to_parent_learned_distance": 6.77044677734375,
+      "kl_mean": 0.0016641210531815886,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 8.550000190734863
+    },
+    {
+      "regime": "lamarckian",
+      "seed": 2,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 45.7,
+      "trait_mean_timeavg": 1.0160472393035889,
+      "trait_var_timeavg": 0.010637481696903706,
+      "trait_mean_final": 0.9953057765960693,
+      "trait_sd_final": 0.056353095918893814,
+      "deaths_total": 8.0,
+      "births_total": 12.0,
+      "generations_with_a_death": 0.2,
+      "alive_end": 8.0,
+      "alive_mean": 480.225,
+      "extinct": false,
+      "generation_depth": 2,
+      "policy_divergence_first": 49.890079498291016,
+      "policy_divergence_mean": 40.21027374267578,
+      "policy_divergence_last": 29.757930755615234,
+      "birth_to_parent_birth_distance": 6.834537506103516,
+      "birth_to_parent_learned_distance": 6.767314434051514,
+      "kl_mean": 0.0013306381879374385,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 11.024999618530273
+    },
+    {
+      "regime": "lamarckian",
+      "seed": 3,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 47.3,
+      "trait_mean_timeavg": 0.9488598108291626,
+      "trait_var_timeavg": 0.06820783764123917,
+      "trait_mean_final": 0.9802865982055664,
+      "trait_sd_final": 0.26364344358444214,
+      "deaths_total": 3.0,
+      "births_total": 7.0,
+      "generations_with_a_death": 0.075,
+      "alive_end": 8.0,
+      "alive_mean": 496.425,
+      "extinct": false,
+      "generation_depth": 2,
+      "policy_divergence_first": 49.81312561035156,
+      "policy_divergence_mean": 40.16356658935547,
+      "policy_divergence_last": 37.944236755371094,
+      "birth_to_parent_birth_distance": 6.793883800506592,
+      "birth_to_parent_learned_distance": 6.768749713897705,
+      "kl_mean": 0.0011323203798383474,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 14.925000190734863
+    },
+    {
+      "regime": "lamarckian",
+      "seed": 4,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 47.5,
+      "trait_mean_timeavg": 0.8825981020927429,
+      "trait_var_timeavg": 0.007311051245778799,
+      "trait_mean_final": 0.9941136240959167,
+      "trait_sd_final": 0.06981442868709564,
+      "deaths_total": 11.0,
+      "births_total": 14.0,
+      "generations_with_a_death": 0.25,
+      "alive_end": 7.0,
+      "alive_mean": 386.5,
+      "extinct": false,
+      "generation_depth": 4,
+      "policy_divergence_first": 51.2195930480957,
+      "policy_divergence_mean": 27.09578514099121,
+      "policy_divergence_last": 11.982905387878418,
+      "birth_to_parent_birth_distance": 6.8309502601623535,
+      "birth_to_parent_learned_distance": 6.767306327819824,
+      "kl_mean": 0.0012061599409207702,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 8.074999809265137
+    },
+    {
+      "regime": "cultural_control",
+      "seed": 0,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 43.3,
+      "trait_mean_timeavg": 0.9899894595146179,
+      "trait_var_timeavg": 0.07976192235946655,
+      "trait_mean_final": 0.9328925013542175,
+      "trait_sd_final": 0.29162588715553284,
+      "deaths_total": 6.0,
+      "births_total": 10.0,
+      "generations_with_a_death": 0.125,
+      "alive_end": 8.0,
+      "alive_mean": 452.025,
+      "extinct": false,
+      "generation_depth": 1,
+      "policy_divergence_first": 56.1628303527832,
+      "policy_divergence_mean": 56.20869827270508,
+      "policy_divergence_last": 56.22383499145508,
+      "birth_to_parent_birth_distance": 56.19012451171875,
+      "birth_to_parent_learned_distance": 56.200904846191406,
+      "kl_mean": 0.0012747255386784673,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 10.050000190734863
+    },
+    {
+      "regime": "cultural_control",
+      "seed": 1,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 43.5,
+      "trait_mean_timeavg": 1.0836372375488281,
+      "trait_var_timeavg": 0.022410308942198753,
+      "trait_mean_final": 1.117398977279663,
+      "trait_sd_final": 0.09470956772565842,
+      "deaths_total": 10.0,
+      "births_total": 13.0,
+      "generations_with_a_death": 0.25,
+      "alive_end": 7.0,
+      "alive_mean": 470.225,
+      "extinct": false,
+      "generation_depth": 5,
+      "policy_divergence_first": 55.90083694458008,
+      "policy_divergence_mean": 56.159095764160156,
+      "policy_divergence_last": 56.19590377807617,
+      "birth_to_parent_birth_distance": 56.130062103271484,
+      "birth_to_parent_learned_distance": 56.139713287353516,
+      "kl_mean": 0.0012552415719255805,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 11.125
+    },
+    {
+      "regime": "cultural_control",
+      "seed": 2,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 43.8,
+      "trait_mean_timeavg": 1.032356858253479,
+      "trait_var_timeavg": 0.025013308972120285,
+      "trait_mean_final": 1.0855767726898193,
+      "trait_sd_final": 0.06354627758264542,
+      "deaths_total": 6.0,
+      "births_total": 10.0,
+      "generations_with_a_death": 0.125,
+      "alive_end": 8.0,
+      "alive_mean": 486.9,
+      "extinct": false,
+      "generation_depth": 2,
+      "policy_divergence_first": 56.248146057128906,
+      "policy_divergence_mean": 56.224037170410156,
+      "policy_divergence_last": 56.23696517944336,
+      "birth_to_parent_birth_distance": 56.16044998168945,
+      "birth_to_parent_learned_distance": 56.1651725769043,
+      "kl_mean": 0.0013658369425684214,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 13.175000190734863
+    },
+    {
+      "regime": "cultural_control",
+      "seed": 3,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 44.1,
+      "trait_mean_timeavg": 0.8426508903503418,
+      "trait_var_timeavg": 0.037093620747327805,
+      "trait_mean_final": 0.853801965713501,
+      "trait_sd_final": 0.1866510808467865,
+      "deaths_total": 9.0,
+      "births_total": 13.0,
+      "generations_with_a_death": 0.225,
+      "alive_end": 8.0,
+      "alive_mean": 479.175,
+      "extinct": false,
+      "generation_depth": 1,
+      "policy_divergence_first": 56.19990158081055,
+      "policy_divergence_mean": 56.2112922668457,
+      "policy_divergence_last": 56.27978515625,
+      "birth_to_parent_birth_distance": 56.18441390991211,
+      "birth_to_parent_learned_distance": 56.193641662597656,
+      "kl_mean": 0.0011347250547260046,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 12.75
+    },
+    {
+      "regime": "cultural_control",
+      "seed": 4,
+      "generations": 40,
+      "rollout_len": 64,
+      "wall_s": 43.5,
+      "trait_mean_timeavg": 0.7684181332588196,
+      "trait_var_timeavg": 0.007455255836248398,
+      "trait_mean_final": 0.7671661972999573,
+      "trait_sd_final": 0.039342839270830154,
+      "deaths_total": 14.0,
+      "births_total": 17.0,
+      "generations_with_a_death": 0.275,
+      "alive_end": 7.0,
+      "alive_mean": 378.35,
+      "extinct": false,
+      "generation_depth": 3,
+      "policy_divergence_first": 56.03312301635742,
+      "policy_divergence_mean": 56.125389099121094,
+      "policy_divergence_last": 56.18916320800781,
+      "birth_to_parent_birth_distance": 56.15970230102539,
+      "birth_to_parent_learned_distance": 56.170631408691406,
+      "kl_mean": 0.0012853924417868257,
+      "nan_skips_total": 0.0,
+      "food_per_generation": 7.449999809265137
+    }
+  ],
+  "world": {
+    "num_slots": 8,
+    "initial_agents": 4,
+    "max_lineages": 32,
+    "lineage_capacity": 2048,
+    "energy_decay": 0.003,
+    "food_energy": 0.25,
+    "reproduce_threshold": 0.8,
+    "reproduce_cost": 0.3,
+    "offspring_energy": 0.3,
+    "max_energy": 1.0,
+    "initial_energy": 0.6,
+    "trait_name": "metabolic_efficiency",
+    "traits_active": true
+  },
+  "food": {
+    "food": 30,
+    "spawn_attempts": 3,
+    "spawn_prob": 0.5
+  },
+  "data_label": "MEASURED on the mock M6-style world; not the production simulation"
+}

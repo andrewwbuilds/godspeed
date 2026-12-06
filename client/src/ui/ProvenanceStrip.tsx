@@ -33,8 +33,19 @@ export function ProvenanceStrip({ compact = false }: { compact?: boolean }) {
             <span className="prov-k">world</span> #{world.id}
           </span>
           {!compact && (
-            <span className="prov-item">
+            <span className="prov-item" data-testid="provenance-policy">
               <span className="prov-k">policy</span> {world.policy}
+              <span
+                className={`prov-policy-kind ${world.policyIsBaseline ? 'prov-policy-baseline' : 'prov-policy-trained'}`}
+                title={
+                  world.policyIsBaseline
+                    ? 'Labelled baseline policy, not a trained result'
+                    : `Frozen trained policy ${world.policyVersion} (inference only)`
+                }
+                data-testid="provenance-policy-kind"
+              >
+                {world.policyIsBaseline ? 'BASELINE' : 'TRAINED'}
+              </span>
             </span>
           )}
           <span className={`prov-link conn-${connection.state}`} title={`stream ${connection.state}`}>

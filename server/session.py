@@ -137,7 +137,8 @@ class WorldSession:
             sim = create_simulation(cfg.adapter, cfg.height, cfg.width, cfg.population,
                                     cfg.task)
             caps = sim.capabilities()
-            policy = create_policy(cfg.policy, caps.observation_format)
+            policy = create_policy(cfg.policy, caps.observation_format,
+                                   self.m.settings)
         except AdapterUnavailable as exc:
             raise unprocessable("adapter_unavailable", str(exc),
                                 {"adapter": cfg.adapter, "policy": cfg.policy}) from exc

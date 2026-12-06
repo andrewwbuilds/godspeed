@@ -20,11 +20,17 @@ function tasksFor(caps: CapabilitiesOut | undefined): string[] {
   return m ? [m[1]!] : [];
 }
 
-function policiesFor(): { id: string; label: string }[] {
-  return [
+function policiesFor(adapters: AdaptersResponse | null): { id: string; label: string }[] {
+  const out = [
     { id: 'random', label: 'random (baseline)' },
     { id: 'heuristic', label: 'heuristic (privileged baseline)' },
   ];
+  const ckpts = adapters?.adapters.trained_policy?.checkpoints ?? {};
+  for (const [name, entry] of Object.entries(ckpts)) {
+    if (!entry.present) continue;
+    out.push({ id: `checkpoint:${name}`, label: `trained: ${name}` });
+  }
+  return out;
 }
 
 export function ConnectScreen({ onSynthetic, onServerWorld }: Props) {
@@ -188,7 +194,7 @@ export function ConnectScreen({ onSynthetic, onServerWorld }: Props) {
                 <label className="form-row">
                   <span className="label">policy</span>
                   <select data-testid="policy" value={policy} disabled={busy} onChange={(e) => setPolicy(e.target.value)}>
-                    {policiesFor().map((p) => (
+                    {policiesFor(adapters).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.label}
                       </option>

@@ -107,6 +107,10 @@ TASKS: dict[str, MockEnvConfig] = {
         comm_range=10,
         comm_cost=0.005,
     ),
+    # M2 cue-memory. Food is NECESSARY (idling kills the agent 12 ticks after the reveal, which
+    # is before the horizon) and REACHABLE (4 diagonal moves from the start cell to either site,
+    # so 8 ticks of margin). One successful CONSUME at the real site carries the agent past the
+    # horizon. The values follow from cue_delay and are recomputed by make_config for any D.
     "cue_memory": MockEnvConfig(
         task="cue_memory",
         height=5,
@@ -117,7 +121,7 @@ TASKS: dict[str, MockEnvConfig] = {
         cue_delay=16,
         max_steps=32,
         initial_energy=0.5,
-        energy_decay=0.005,
+        energy_decay=0.5 / 28,
         initial_food=0,
         max_food=0,
         food_spawn_attempts=0,
@@ -170,8 +174,13 @@ def make_config(task: str, **overrides) -> MockEnvConfig:
     if task not in TASKS:
         raise KeyError(f"unknown task {task!r}; choose from {sorted(TASKS)}")
     cfg = TASKS[task]
-    if task == "cue_memory" and "cue_delay" in overrides and "max_steps" not in overrides:
-        overrides["max_steps"] = overrides["cue_delay"] + 16
+    if task == "cue_memory":
+        # horizon = reveal delay + 16 ticks; starvation at cue_delay + 12, so no food means death
+        # 4 ticks BEFORE the horizon at every D, and one CONSUME carries the agent past it
+        delay = overrides.get("cue_delay", cfg.cue_delay)
+        energy0 = overrides.get("initial_energy", cfg.initial_energy)
+        overrides.setdefault("max_steps", delay + 16)
+        overrides.setdefault("energy_decay", energy0 / (delay + 12))
     if "num_slots" in overrides and task == "slot_reuse_fixture":
         overrides.setdefault("initial_energy_schedule", _fixture_schedule(overrides["num_slots"]))
     return dataclasses.replace(cfg, **overrides)

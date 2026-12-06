@@ -121,6 +121,7 @@ class MockJaxSimulation:
         self.seed = 0
         self.state = None
         self.obs = None
+        self.born = np.zeros(self.cfg.num_slots, bool)
         self.lineage: dict[int, int] = {}
         self._host: dict[str, np.ndarray] = {}
 
@@ -146,6 +147,7 @@ class MockJaxSimulation:
 
         self.seed = seed
         self.state, self.obs, info = self._reset(jax.random.key(seed))
+        self.born = np.asarray(info.born)
         self._pull()
         h = self._host
         slots = np.flatnonzero(h["alive"])
@@ -158,7 +160,7 @@ class MockJaxSimulation:
 
     def observe(self) -> dict[str, Any]:
         return {"format": OBS_FORMAT, "obs": self.obs, "state": self.state, "cfg": self.cfg,
-                "tick": self.tick}
+                "tick": self.tick, "born": self.born}
 
     def step(self, actions: Any) -> TickResult:
         import jax
@@ -171,6 +173,7 @@ class MockJaxSimulation:
         tick = int(cur["tick"])
         inf = jax.device_get({"born": info.born, "terminated": info.terminated,
                               "food": info.food_consumed})
+        self.born = np.asarray(inf["born"])
         batches = []
         ate = np.flatnonzero(inf["food"] > 0)
         if len(ate):

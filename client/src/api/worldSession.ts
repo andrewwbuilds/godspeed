@@ -12,6 +12,9 @@ export function toWorldSession(w: WorldInfo): WorldSession {
     seed: w.seed,
     policy: w.policy,
     policyMode: w.policy_mode,
+    policyKind: w.policy_info?.kind ?? 'baseline_random',
+    policyIsBaseline: w.policy_info?.is_baseline ?? true,
+    policyVersion: w.policy_info?.version ?? 'unknown',
     name: w.name,
     configHash: w.config_hash,
   };

@@ -927,6 +927,26 @@ select {
   font-size: 10px;
   margin-right: 2px;
 }
+.provenance-policy {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-dim);
+  margin-left: 4px;
+}
+.prov-policy-kind {
+  margin-left: 6px;
+  font-family: var(--font-ui);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--hair-strong);
+  color: var(--ink-faint);
+}
+.prov-policy-trained {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .prov-note {
   color: var(--synthetic);
   letter-spacing: 0.1em;

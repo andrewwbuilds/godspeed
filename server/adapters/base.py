@@ -284,6 +284,8 @@ class PolicyInfo:
     supports_learning: bool
     is_baseline: bool
     notes: str = ""
+    checkpoint_ref: str = ""
+    metadata: Mapping[str, Any] = dataclasses.field(default_factory=dict)
 
 
 @runtime_checkable

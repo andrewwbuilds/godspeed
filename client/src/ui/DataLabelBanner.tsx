@@ -19,6 +19,21 @@ export function DataLabelBanner() {
         <span className="provenance-note">
           {world ? `${world.adapter} · ${world.branchId.slice(0, 10)} · seed ${world.seed}` : 'fixture data'} · not results
         </span>
+        {world && (
+          <span className="provenance-policy" data-testid="data-label-policy">
+            policy {world.policy}
+            <span
+              className={`prov-policy-kind ${world.policyIsBaseline ? 'prov-policy-baseline' : 'prov-policy-trained'}`}
+              title={
+                world.policyIsBaseline
+                  ? 'Labelled baseline policy, not a trained result'
+                  : `Frozen trained policy ${world.policyVersion} (inference only)`
+              }
+            >
+              {world.policyIsBaseline ? 'BASELINE' : 'TRAINED'}
+            </span>
+          </span>
+        )}
       </div>
     );
   }

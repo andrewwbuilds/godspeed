@@ -23,8 +23,8 @@ jobs:
           pip install -e ".[dev,server,analytics]"
       - name: Ruff
         run: ruff check .
-      - name: Pytest
-        run: pytest tests/server tests/emergence -q
+      - name: Pytest (learning + server + emergence)
+        run: pytest tests/learning tests/server tests/emergence -q
 
   client:
     runs-on: ubuntu-latest

@@ -1,0 +1,23 @@
+# Trained-policy registry for the world server.
+#
+# A world selects one of these with ``policy: "checkpoint:<name>"``
+# (POST /worlds). Paths are relative to GODSPEED_POLICY_CHECKPOINTS
+# (default benchmarks/learning/results/exp1/checkpoints), which the repository gitignores:
+# checkpoints are regenerable artifacts, never committed.
+#
+# Produce the entry below with the Experiment 1 runner (see docs/game/integration.md):
+#
+#   python -m experiments.exp1_run --task food_collection --arm d_gru_ppo --seed 1000
+#
+# then copy the run's `checkpoints/<run_id>` directory into
+# benchmarks/learning/results/exp1/checkpoints/ (or point the server root at the runner's --out).
+#
+# The server only runs frozen inference; training lives in learning/ (Engineer 2).
+schema: policy-registry/1
+checkpoints:
+  exp1-food-collection-gru:
+    path: d_gru_ppo-food_collection-s1000
+    description: >-
+      Experiment 1, recurrent PPO (GRU, shared policy), mock task food_collection
+      (16x16, 8 slots), seed 1000, reward=survival. SYNTHETIC mock environment: the
+      policy is trained on the learning mock world, not on the GODSEED simulation.

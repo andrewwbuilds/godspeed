@@ -7,6 +7,20 @@
             "title": "Available",
             "type": "boolean"
           },
+          "checkpoints": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CheckpointStatus"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoints"
+          },
           "mock": {
             "title": "Mock",
             "type": "boolean"
@@ -391,6 +405,16 @@
             "title": "Observation Format",
             "type": "string"
           },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "resource_channels": {
             "items": {
               "type": "string"
@@ -519,6 +543,29 @@
           }
         },
         "title": "CheckpointRequest",
+        "type": "object"
+      },
+      "CheckpointStatus": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "description",
+          "present"
+        ],
+        "title": "CheckpointStatus",
         "type": "object"
       },
       "DeletedResponse": {
@@ -1468,6 +1515,11 @@
       },
       "PolicyOut": {
         "properties": {
+          "checkpoint_ref": {
+            "default": "",
+            "title": "Checkpoint Ref",
+            "type": "string"
+          },
           "is_baseline": {
             "title": "Is Baseline",
             "type": "boolean"
@@ -1479,6 +1531,11 @@
           "learning_enabled": {
             "title": "Learning Enabled",
             "type": "boolean"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
           },
           "notes": {
             "title": "Notes",
@@ -2194,6 +2251,16 @@
           "policy": {
             "title": "Policy",
             "type": "string"
+          },
+          "policy_info": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "policy_mode": {
             "title": "Policy Mode",

@@ -24,7 +24,16 @@ uv pip install -e ".[dev,server,analytics]"
 # server (data under ./data/godspeed by default)
 uvicorn server.app:app --host 127.0.0.1 --port 8000
 # options via env: GODSPEED_DATA_DIR, GODSPEED_MAX_WORLDS (32), GODSPEED_STREAM_RING (1024),
-# GODSPEED_CLIENT_QUEUE (64), GODSPEED_CORS_ORIGINS (http://localhost:5173,...)
+# GODSPEED_CLIENT_QUEUE (64), GODSPEED_CORS_ORIGINS (http://localhost:5173,...),
+# GODSPEED_POLICY_CONFIG (configs/game/policies.yaml),
+# GODSPEED_POLICY_CHECKPOINTS (benchmarks/learning/results/exp1/checkpoints)
+
+# a world driven by a real trained policy (frozen Exp 1 checkpoint, see integration.md)
+curl -s -XPOST localhost:8000/worlds -H 'content-type: application/json' -d '{
+  "adapter": "mock_jax", "task": "food_collection",
+  "policy": "checkpoint:exp1-food-collection-gru", "height": 32, "width": 32,
+  "population": 128, "seed": 1, "tick_rate_hz": 10, "initialize": true}'
+curl -s -XPOST localhost:8000/worlds/1/start
 
 # a mock world in four calls
 curl -s -XPOST localhost:8000/worlds -H 'content-type: application/json' \
@@ -311,7 +320,7 @@ class PolicyAdapter(Protocol):
 | `fixture` | available; NumPy, deterministic under seed, SYNTHETIC |
 | `mock_jax` | available; Engineer 2's pure-JAX mock gridworld, one world per session under `jax.jit`, `task` = `food_collection` (default), `obstacle_navigation`, `partial_observability`, `delayed_reward`, `multi_agent`, `reproduction` (food counts scale with map area; reproduction tasks get 4x population slots); policies `random` = `agents.baselines.random_policy`, `heuristic` = `agents.baselines.heuristic_policy` (privileged); interventions `set_terrain` (floor/wall), `add_resource`, `remove_resource`; events `consume`, `emit`, `death` and births (GIVE/ATTACK outcomes are not reported by the mock); SYNTHETIC |
 | `engine1` | placeholder for Engineer 1's simulation; contract in `server/adapters/engine1.py`; returns `adapter_unavailable` |
-| trained policies (`policy: "checkpoint:<ref>"`) | slot for Engineer 2's learning API (`server/adapters/learning.py`); `adapter_unavailable` until wired |
+| trained policies (`policy: "checkpoint:<name>"`) | available when `learning/` is importable and the named checkpoint exists: `server/adapters/policy_checkpoint.py` restores an Exp 1 Orbax checkpoint, runs the recurrent policy frozen (deterministic argmax) in the world's worker thread, and reports `kind: "trained"`, `is_baseline: false`, its version and metadata in `/worlds/{id}`, `/capabilities` and the branch metadata. Registry: `configs/game/policies.yaml`; root: `GODSPEED_POLICY_CHECKPOINTS`. See [integration.md](integration.md) |
 
 ### Connecting the real simulation (Engineer 1)
 
@@ -358,6 +367,7 @@ simulation behaves, and are not representative of other hardware.
 | event store | 858k fixture rows/s including the Parquet flush (5.0 bytes/row, snappy); DuckDB over 1M rows in 20 files: 53 ms for `event_type` + 10% tick range (count + page) |
 | checkpoint / restore / fork | 5.6-8.7 / 6.5-9.6 / 5.9-10.5 ms through HTTP (50 KB-701 KB) for map 64-256; restored and forked keyframes are array-identical to the checkpoint's |
 | mock_jax adapter | 662 ticks/s at 16x16/pop 8, 534 at 64x64/pop 64 (random), 185 with the heuristic baseline, 20 at 128x128/256 slots; first init of a new env config includes XLA compilation (~0.6-1.0 s) |
+| trained-policy adapter (frozen Exp 1 GRU) | 128 slots: 157.8 ticks/s random vs 81.8 trained through HTTP (map 128), 161.5 vs 117.7 in-process (map 64); 1024 slots: 0.80 vs 0.53 ticks/s in-process, ~5 GB RSS each (the HTTP path exceeds this box's memory cap at that size); checkpoint 12-17 ms / 173 KB at 128 slots. The policy runs one batched call per tick in the worker thread, never on the event loop |
 
 Findings that shaped the implementation:
 
@@ -383,7 +393,9 @@ Findings that shaped the implementation:
 
 ## Known limitations
 
-* Only mock adapters run today (fixture, mock_jax); `engine1` and trained policies are slots.
+* Only mock adapters run today (fixture, mock_jax); `engine1` is a slot. Trained policies are
+  frozen inference only: nothing learns in the server, and a checkpoint's world shape must
+  match the checkpoint when its sharing mode is not `shared`.
 * mock_jax is dispatch-bound on CPU (one unbatched jitted step plus a host transfer per tick);
   see the benchmarks for its tick rate. Fixed-geometry mock tasks (cue_memory,
   information_sharing, slot_reuse_fixture) are not exposed.
