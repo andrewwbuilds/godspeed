@@ -28,7 +28,10 @@ def main():
     snapshot = snapshot_to_dict(env.get_snapshot(config, state))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
-        json.dumps({"seed": seed, "seaLevel": config.sea_level, "snapshot": snapshot}, separators=(",", ":")),
+        json.dumps(
+            {"seed": seed, "seaLevel": config.sea_level, "snapshot": snapshot},
+            separators=(",", ":"),
+        ),
         encoding="utf-8",
     )
 
