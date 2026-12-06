@@ -195,9 +195,7 @@ def guard_existing(args) -> None:
 
 
 def _run_id(args) -> str:
-    run_id = f"{args.arm}-{args.task}-s{args.seed}"
-    if args.gamma != 0.99:
-        run_id += f"-g{args.gamma}"
+    run_id = f"{args.arm}-{args.task}-s{args.seed}-g{args.gamma}"
     if args.tag:
         run_id += f"-{args.tag}"
     return run_id
