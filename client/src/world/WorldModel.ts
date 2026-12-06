@@ -113,6 +113,10 @@ export class WorldModel {
         this.lastFrameAt = now;
         break;
       case 'frame':
+        if (msg.world) {
+          this.world = msg.world;
+          this.worldVersion++;
+        }
         this.frames.push(msg.frame);
         if (msg.resources) {
           this.resources = msg.resources;

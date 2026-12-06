@@ -84,6 +84,7 @@ export interface PickResult {
 export class WorldRenderer {
   readonly app = new Application();
   camera: Camera | null = null;
+  private cameraWorld: [number, number] | null = null;
   private model: WorldModel;
   private root = new Container();
   private terrainSprite: Sprite | null = null;
@@ -192,10 +193,14 @@ export class WorldRenderer {
     this.root.addChildAt(this.terrainSprite, 0);
     const vw = this.app.screen.width;
     const vh = this.app.screen.height;
-    const projection = this.camera?.projection ?? useUi.getState().projection;
-    this.camera = createCamera(w.width, w.height, vw, vh);
-    this.camera.projection = projection;
-    fitWorld(this.camera, w.width, w.height);
+    const sameSize = this.cameraWorld?.[0] === w.width && this.cameraWorld?.[1] === w.height;
+    if (!this.camera || !sameSize) {
+      const projection = this.camera?.projection ?? useUi.getState().projection;
+      this.camera = createCamera(w.width, w.height, vw, vh);
+      this.camera.projection = projection;
+      fitWorld(this.camera, w.width, w.height);
+      this.cameraWorld = [w.width, w.height];
+    }
     this.resourceVersion = -1;
     this.densityFrame = null;
     this.effects = [];
@@ -551,6 +556,24 @@ export class WorldRenderer {
   frameTimeSamples(): number[] {
     const n = Math.min(this.frameTimeCount, this.frameTimes.length);
     return Array.from(this.frameTimes.subarray(0, n));
+  }
+
+  /** Pixel statistics of the rendered stage (tests): fraction of non-background pixels, distinct colours. */
+  sampleStats(): { nonBackground: number; distinct: number } {
+    const { pixels } = this.app.renderer.extract.pixels(this.app.stage);
+    const bg = [(COLORS.void >> 16) & 255, (COLORS.void >> 8) & 255, COLORS.void & 255];
+    let non = 0;
+    let total = 0;
+    const seen = new Set<number>();
+    for (let i = 0; i < pixels.length; i += 4 * 97) {
+      total++;
+      const r = pixels[i]!;
+      const g = pixels[i + 1]!;
+      const b = pixels[i + 2]!;
+      if (Math.abs(r - bg[0]!) + Math.abs(g - bg[1]!) + Math.abs(b - bg[2]!) > 12) non++;
+      seen.add(((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3));
+    }
+    return { nonBackground: total ? non / total : 0, distinct: seen.size };
   }
 
   resetFrameTimes(): void {

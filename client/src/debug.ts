@@ -17,12 +17,14 @@ export interface DebugHandle {
   frameTimes(): number[];
   resetFrameTimes(): void;
   agentIds(limit: number): number[];
+  /** Page (client) coordinates of an agent in the displayed frame. */
   agentScreenPosition(id: number): [number, number] | null;
   centerOn(col: number, row: number, zoom?: number): void;
   fit(): void;
   connection(): string;
   ui(): ReturnType<typeof useUi.getState>;
   heapBytes(): number | null;
+  sampleStats(): { nonBackground: number; distinct: number } | null;
 }
 
 declare global {
@@ -49,11 +51,18 @@ export function installDebugHandle(session: Session, renderer: { current: WorldR
       const f = session.model.frames.latest;
       return f ? Array.from({ length: Math.min(limit, f.count) }, (_, i) => f.ids[i]!) : [];
     },
-    agentScreenPosition: (id) => renderer.current?.agentScreenPosition(id) ?? null,
+    agentScreenPosition: (id) => {
+      const r = renderer.current;
+      const p = r?.agentScreenPosition(id);
+      if (!r || !p) return null;
+      const b = r.app.canvas.getBoundingClientRect();
+      return [p[0] + b.left, p[1] + b.top];
+    },
     centerOn: (c, r, z) => renderer.current?.centerOn(c, r, z),
     fit: () => renderer.current?.fit(),
     connection: () => session.model.connection.state,
     ui: () => useUi.getState(),
+    sampleStats: () => renderer.current?.sampleStats() ?? null,
     heapBytes: () => {
       const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       return m ? m.usedJSHeapSize : null;

@@ -177,6 +177,8 @@ export type SourceMessage =
       readonly seq: number;
       readonly frame: AgentFrame;
       readonly resources: ResourceField | null;
+      /** Present when the world's static layers changed (e.g. a terrain intervention). */
+      readonly world?: WorldStatic;
     }
   | {
       readonly kind: 'events';
