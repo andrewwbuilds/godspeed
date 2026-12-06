@@ -1,0 +1,352 @@
+# GODSEED world server (Engineer 3)
+
+FastAPI orchestration server for GODSEED worlds: run-state machine, worker-thread tick loop,
+WebSocket streaming with resync and backpressure, append-only Parquet event store with a DuckDB
+query layer, interventions validated against adapter capabilities, checkpoint orchestration and
+branching. It owns orchestration only: the authoritative simulation belongs to Engineer 1 and
+the policies/learning state to Engineer 2, each behind an adapter.
+
+> **Data labels.** The only simulation available today is the deterministic NumPy **fixture**
+> adapter (`server/adapters/fixture.py`). Every session on it is `mock: true` and
+> `data_label: "SYNTHETIC"` in every REST payload, every stream envelope, every Parquet row and
+> every export filename. Nothing it produces is a simulation or research result. Its policies
+> (`random`, `heuristic`) are labeled baselines (`is_baseline: true`).
+
+## Run
+
+```bash
+uv venv -p 3.11 .venv && . .venv/bin/activate
+uv pip install -e ".[dev,server,analytics]"
+
+# server (data under ./data/godspeed by default)
+uvicorn server.app:app --host 127.0.0.1 --port 8000
+# options via env: GODSPEED_DATA_DIR, GODSPEED_MAX_WORLDS (32), GODSPEED_STREAM_RING (1024),
+# GODSPEED_CLIENT_QUEUE (64), GODSPEED_CORS_ORIGINS (http://localhost:5173,...)
+
+# a mock world in four calls
+curl -s -XPOST localhost:8000/worlds -H 'content-type: application/json' \
+  -d '{"seed": 1, "height": 64, "width": 64, "population": 64, "tick_rate_hz": 10}'
+curl -s -XPOST localhost:8000/worlds/1/init
+curl -s -XPOST localhost:8000/worlds/1/start
+websocat ws://localhost:8000/worlds/1/stream     # or the generated TS client
+
+# tests, lint, generated artefacts
+pytest tests/server -q
+ruff check .
+python -m server.codegen            # rewrites docs/game/openapi.json + client/src/api/generated/
+python -m server.codegen --check    # CI-style staleness check (also a pytest)
+```
+
+Interactive docs: `http://localhost:8000/docs`. Machine-readable: [openapi.json](openapi.json).
+The typed client lives in `client/src/api/generated/` (`GodseedApi`, all request/response
+types, `StreamEnvelope` and payload types, `unpackArray`, `SeqTracker`); it needs only `fetch`
+and `WebSocket` and has no npm dependencies.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["Browser client (GODS-7)"]
+    UI[React + PixiJS] --> TS[generated TS client]
+  end
+  subgraph Server["FastAPI process (asyncio loop)"]
+    REST[REST handlers] -->|validate transition under lock| SES
+    WS[WS /worlds/id/stream] -->|subscribe last_seq| HUB
+  end
+  subgraph Worker["per-world worker thread"]
+    SES[WorldSession tick loop] --> SIM[SimulationAdapter]
+    SES --> POL[PolicyAdapter]
+    SES --> TEL[movement telemetry]
+    SES --> HUB[StreamHub ring + per-client bounded queues]
+    SES --> BW[BranchWriter buffers]
+    SES --> CK[checkpoint orchestration]
+  end
+  BW --> WR[event-store writer thread] --> PQ[(Parquet world=/branch=/table/)]
+  PQ --> DDB[DuckDB queries / exports]
+  REST --> DDB
+  CK --> SIM
+  CK --> POL
+  CK --> REG[(checkpoints/ + branches/ JSON)]
+  REST -->|analytics endpoints| EM[emergence.api.analyze]
+  EM --> PQ
+  TS --> REST
+  TS --> WS
+```
+
+* The asyncio loop never runs simulation, inference, Parquet writes or analytics. REST handlers
+  validate a transition under the session lock, set the transitional state and hand a command to
+  the world's worker thread; long commands (`init`, `step`, `checkpoint`, `restore`, agent reads)
+  return a future the handler awaits. DuckDB queries, exports and analytics run in
+  `asyncio.to_thread`.
+* Each world has one worker thread that owns its simulation and policy. The tick rate
+  (`tick_rate_hz`, `null` = as fast as possible) is per world and independent of clients; with
+  zero clients the world ticks at the same rate.
+* Parquet writes go through one shared writer thread, so disk latency never lands on a tick.
+
+## State separation
+
+| State | Owner | Where it lives | Notes |
+|---|---|---|---|
+| Authoritative world state | Simulation adapter (Engineer 1; fixture today) | inside the adapter | Mutated only by `step` and `apply_intervention` on the worker thread. Serialized by the adapter into `checkpoints/<id>/simulation/`. |
+| Learning state | Policy adapter (Engineer 2) | inside the adapter | Params, recurrent carry, optimizer, genetics. Serialized by the adapter into `checkpoints/<id>/policy/`. Never exposed to the client or the agent inspector. |
+| Render state | Server (`RenderState`, `StreamHub.latest`) | memory | Quantized view (resources as uint8 with `resource_scale`) for streaming. **Never a checkpoint**; cannot be restored from. |
+| Analytics state | Emergence engine (GODS-8) | its own outputs | Reads the event store through `emergence.api.analyze(kind, source)`; the server never computes analytics and returns `status: "unavailable"` when the engine is absent. |
+| History | Server event store | `events/world=<id>/branch=<id>/<table>/part-*.parquet` | Append-only; one writer per branch. |
+| Orchestration metadata | Server | `branches/*.json`, `checkpoints/*/manifest.json`, `experiments/*.json`, `server_state.json` | Branch tree, checkpoint manifests, experiment arms, world id counter. |
+
+## Run states
+
+```mermaid
+stateDiagram-v2
+  [*] --> created: POST /worlds
+  created --> initializing: init
+  initializing --> paused
+  paused --> running: start
+  running --> paused: pause
+  paused --> stepping: step(n)
+  stepping --> paused
+  paused --> checkpointing: checkpoints
+  running --> checkpointing: checkpoints
+  checkpointing --> paused
+  checkpointing --> running
+  created --> restoring: restore
+  paused --> restoring: restore
+  error --> restoring: restore
+  restoring --> paused
+  initializing --> error
+  running --> error
+  stepping --> error
+```
+
+Any other transition is `409 invalid_state_transition` with `details.allowed_from`. Pause takes
+effect at the next tick boundary. `POST /worlds` with `"initialize": true` runs init before
+responding; `POST /worlds/{id}/init?wait=false` returns `202` while initializing.
+
+## Errors
+
+Every error body is `{"error": {"code", "message", "details"}}`.
+
+| HTTP | codes |
+|---|---|
+| 404 | `world_not_found`, `branch_not_found`, `checkpoint_not_found`, `agent_not_found`, `experiment_not_found`, `no_data` |
+| 409 | `invalid_state_transition`, `not_initialized`, `too_many_worlds`, `branch_has_children`, `branch_live` |
+| 422 | `validation_error` (malformed JSON, unknown fields, out-of-range values; `details` = Pydantic errors), `adapter_unavailable`, `policy_mode_unsupported`, `invalid_world_config`, `unsupported_intervention`, `invalid_region`, `invalid_parameters`, `scheduled_tick_in_past`, `checkpoint_corrupt`, `invalid_table`, `invalid_filter`, `invalid_experiment` |
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health`, `/adapters` | service status; adapter availability and declared capabilities |
+| POST/GET | `/worlds` | create (state `created`, optional `initialize`) / list |
+| GET/DELETE | `/worlds/{id}` | info (state, tick, stats, labels) / stop and remove the session (history stays) |
+| GET | `/worlds/{id}/config`, `/worlds/{id}/capabilities` | config, config hash, policy info, supported interventions |
+| POST | `/worlds/{id}/init`, `/start`, `/pause`, `/step`, `/speed` | lifecycle |
+| GET | `/worlds/{id}/snapshot` | latest render keyframe (same envelope as the stream) |
+| GET | `/worlds/{id}/agents/{agent_id}` | observable agent state + recent events (no neural internals) |
+| GET | `/worlds/{id}/events` | SimulationEvent rows: `tick_from`, `tick_to`, `event_type` (repeatable), `agent_id`, `branch_id`, `include_ancestry`, `limit`, `offset` |
+| GET | `/worlds/{id}/history/{births,interventions,snapshots}` | raw contract rows |
+| GET | `/worlds/{id}/export?table=&format=csv\|parquet\|json` | file export via DuckDB `COPY` |
+| POST/GET | `/worlds/{id}/interventions` | schedule (202, `pending`) / list with status and applied tick |
+| POST/GET | `/worlds/{id}/checkpoints`, GET `/checkpoints/{id}` | create / list / manifest |
+| POST | `/worlds/{id}/restore` | restore in place (new branch in the same world) |
+| POST | `/worlds/{id}/fork` | restore a checkpoint into a new world id, optionally with interventions and a policy mode |
+| GET/DELETE | `/branches`, `/branches/{id}?force=` | branch tree; safeguarded deletion |
+| GET | `/worlds/{id}/analytics\|genealogy\|communications\|communities\|technologies` | delegated to `emergence.api.analyze` |
+| POST/GET | `/experiments`, `/experiments/{id}` | one world per arm x seed (the world is the experimental unit) |
+| WS | `/worlds/{id}/stream?last_seq=` | state/event stream |
+
+## Streaming protocol
+
+Every server message is one JSON text frame:
+
+```json
+{"schema_version": "0.1.0", "world_id": 1, "branch_id": "br-...", "seq": 42, "tick": 17,
+ "server_time": 1796516021.67, "kind": "delta", "mock": true, "data_label": "SYNTHETIC",
+ "payload": {...}}
+```
+
+* `snapshot` (keyframe): `status`, `population`, `terrain` `[H,W]` uint8, `resources` `[R,H,W]`
+  uint8 (quantized; multiply by the adapter's `resource_scale` for authoritative units),
+  `agents.{ids int32 [N], pos float32 [N,2] (row, col), visual float32 [N,F]}`, `objects`.
+  Field meanings come from `GET /worlds/{id}/capabilities` (`terrain_legend`,
+  `resource_channels`, `agent_visual_fields`).
+* `delta`: `agents.upsert` (new or changed agents, same columns), `agents.removed` (ids),
+  `terrain` / `resources` as `null` (unchanged), `{cells, values}` (flat indices into the
+  row-major array) or `{full}` when more than 25% of cells changed.
+* `events`: the tick's SimulationEvent columns (`tick, event_type, agent_id, target_id, row,
+  col, payload` with payload as a JSON string) and BirthEvent columns. Movement is not repeated
+  here (deltas carry positions); interventions appear as `intervention_applied`.
+* `status`: run state, tick, tick rate, population, branch, error, on every state change.
+
+Numeric arrays are `{"dtype", "shape", "b64"}`: little-endian row-major bytes, base64. The TS
+helper `unpackArray` turns them into typed arrays without parsing number lists.
+
+**Sequencing and resync.** `seq` increases by one per published message of a world. A client
+applies a keyframe, then messages in order; a gap means it must resync. On reconnect it passes
+`?last_seq=<last applied seq>`: if every later message is still in the bounded ring buffer
+(`GODSPEED_STREAM_RING`, default 1024 messages) the server replays them, otherwise it sends a
+fresh keyframe whose `seq` equals the latest published seq. A client can also send
+`{"type": "resync"}` at any time to get a keyframe. Restores and forks publish a keyframe in
+sequence, so every client re-bases automatically.
+
+**Backpressure.** Messages are encoded once per world on the worker thread and appended to each
+client's bounded deque (`GODSPEED_CLIENT_QUEUE`, default 64 messages); a socket that cannot keep
+up never blocks the tick. When a deque is full it is replaced by one fresh keyframe
+(drop-to-keyframe). The cost of a slow client to the simulation is at most one cached keyframe
+encode per tick. `GET /worlds/{id}` reports `stats.dropped_messages` and `stats.keyframes_sent`.
+
+**Encoding choice.** JSON envelopes with base64-packed arrays; msgpack/binary framing is not
+used. See "Measured performance" for the numbers behind that decision.
+
+## Interventions
+
+* Only interventions the adapter declares in `capabilities().interventions` are accepted; each
+  declares its region rule (`required` / `optional` / `none`) and typed parameters with ranges or
+  choices. Anything else is 422. The fixture adapter declares `set_terrain`, `add_resource`,
+  `remove_resource`, `set_regrowth_rate`. There is no endpoint that instructs an individual agent.
+* `scheduled_tick: null` applies at the next tick boundary; an explicit `scheduled_tick` applies
+  at the boundary where the world tick equals it, before the step that leaves that tick. Ticks
+  before the current one are rejected. Several interventions due at one boundary apply in
+  submission order.
+* Applied interventions are written to the `interventions` table (WorldIntervention schema,
+  `scheduled_tick` = the tick it was applied at, plus `intervention_id` and `requested_tick`), as
+  an `intervention_applied` SimulationEvent, and onto the branch record, so a timeline can be
+  replayed exactly. Pending interventions are part of a checkpoint.
+
+## Event store
+
+```
+<data_dir>/events/world=<world_id>/branch=<branch_id>/<table>/part-<n>.parquet
+```
+
+| table | contract | extra columns |
+|---|---|---|
+| `events` | SimulationEvent | `branch_id, experiment_id, data_label, mock, source` |
+| `births` | BirthEvent | same |
+| `interventions` | WorldIntervention | same + `intervention_id, requested_tick` |
+| `snapshots` | WorldSnapshot | same (render view, resources dequantized to `resource_scale` precision) |
+
+Contract columns come first with the exact types of `contracts/schemas.py`; every file is
+written through `contracts.schemas.write_table` (so it validates) and carries Parquet key-value
+metadata: `world_id, branch_id, experiment_id, seed, config_hash, sim_version, policy_version,
+checkpoint_ref (parent checkpoint), data_label, mock, adapter, contract, schema_version`.
+
+Server-originated SimulationEvent types: `branch_created`, `policy_assigned`,
+`checkpoint_created`, `intervention_applied`, plus movement telemetry rows. Telemetry
+granularity (`telemetry` on world create):
+
+| field | default | meaning |
+|---|---|---|
+| `movement` | `aggregated` | `off`, `full` (one `move` row per agent per tick it moved), `sampled` (`position_sample` for all agents every `movement_every` ticks), `aggregated` (`movement_summary` per agent every `movement_every` ticks: path length, net displacement, ticks observed) |
+| `movement_every` | 10 | window / sampling period in ticks |
+| `snapshot_every` | 0 | store a WorldSnapshot row every N ticks (0 = off) |
+| `flush_rows` | 50000 | rows buffered per table before a Parquet part is written |
+
+All other event types (consumption, births, deaths, communication, interventions, checkpoints,
+branching, policy assignment) are stored in full. Queries flush the branch's buffer first, so
+results are read-your-writes. `include_ancestry=true` unions the parent branches' rows up to
+each fork tick, giving the full history of a forked timeline.
+
+## Checkpoints and branching
+
+```
+<data_dir>/checkpoints/<checkpoint_id>/
+  simulation/        written by SimulationAdapter.save_state (fixture: state.npz, meta.json with RNG)
+  policy/            written by PolicyAdapter.save_state (fixture baselines: RNG state)
+  orchestrator.json  pending interventions, world config, tick rate
+  manifest.json      tick, seed, config hash, world config, owners (version, per-file sha256, RNG
+                     descriptor), pending interventions, versions, policy mode,
+                     history_ref (event-store segments), sha256 of every file, size
+```
+
+* Checkpoints are taken at a tick boundary on the worker thread, written to `<id>.tmp` and
+  renamed atomically. A running world resumes running afterwards.
+* Restore verifies every file hash first (`422 checkpoint_corrupt` and no state change on
+  mismatch), rebuilds the adapters from the checkpoint's world config, lets each owner load its
+  own state, restores pending interventions and opens a **new branch** whose parent is the
+  checkpoint. Restore-then-step is bit-identical to continuing (tested).
+* Fork = restore into a new world id with an optional name, branch name, tick rate,
+  `policy_mode` (`frozen` / `continued_learning`; baselines support only `frozen`) and
+  interventions to schedule from the fork tick (e.g. one fork removes food, another is the
+  control).
+* Branch records hold parent branch, parent checkpoint, fork tick, checkpoints and every applied
+  intervention. `DELETE /branches/{id}` refuses while the branch is a live world's timeline
+  (`branch_live`) or has children (`branch_has_children`, unless `force=true`, which keeps the
+  children and marks them `parent_deleted`). Deletion removes that branch's checkpoints and
+  event partitions and leaves a tombstone in `branches/deleted/`.
+* Worlds are in-memory sessions; checkpoints, branches and history survive a server restart and
+  any checkpoint can be restored into a new world (`POST /worlds` then `POST .../restore`).
+
+## Adapters
+
+```python
+class SimulationAdapter(Protocol):      # server/adapters/base.py
+    def capabilities(self) -> SimCapabilities: ...
+    def reset(self, seed: int) -> TickResult: ...          # initial BirthBatch at tick 0
+    tick: int
+    def observe(self) -> Any: ...                          # whatever the policy consumes
+    def step(self, actions: Any) -> TickResult: ...        # EventBatch + BirthBatch
+    def render_state(self) -> RenderState: ...
+    def agent_info(self, agent_id: int) -> dict | None: ...
+    def apply_intervention(self, type, region, parameters) -> AppliedIntervention: ...
+    def save_state(self, directory) -> StatePart: ...
+    def load_state(self, directory, part) -> None: ...
+
+class PolicyAdapter(Protocol):
+    def info(self) -> PolicyInfo: ...
+    def reset(self, seed: int) -> None: ...
+    def act(self, observation: Any) -> Any: ...
+    def set_learning(self, enabled: bool) -> None: ...
+    def save_state(self, directory) -> StatePart: ...
+    def load_state(self, directory, part) -> None: ...
+```
+
+| adapter | status |
+|---|---|
+| `fixture` | available; NumPy, deterministic under seed, SYNTHETIC |
+| `mock_jax` | slot for Engineer 2's pure-JAX mock env (mocks/) with agents/baselines policies; returns `adapter_unavailable` until it lands on this branch |
+| `engine1` | placeholder for Engineer 1's simulation; contract in `server/adapters/engine1.py`; returns `adapter_unavailable` |
+| trained policies (`policy: "checkpoint:<ref>"`) | slot for Engineer 2's learning API (`server/adapters/learning.py`); `adapter_unavailable` until wired |
+
+### Connecting the real simulation (Engineer 1)
+
+1. Implement `SimulationAdapter` in a module you own; declare `mock=False`,
+   `data_label="REAL"`, `observation_format="contract-0.1.0"` and only the interventions you
+   support, with parameter specs.
+2. `observe()` returns a `contracts.Observation` batch plus the slot -> agent id mapping;
+   `step()` consumes `contracts.AgentAction` and returns events with agent ids (not slots).
+3. `save_state` / `load_state` must make restore-then-step bit-identical to continuing; include
+   all RNG state.
+4. Register it in `server/adapters/__init__.py:create_simulation`. The orchestration tests in
+   `tests/server` (lifecycle, determinism, checkpoint round trip) can then run against it.
+
+## Analytics delegation
+
+`GET /worlds/{id}/<kind>` (kind = `analytics`, `genealogy`, `communications`, `communities`,
+`technologies`) flushes the timeline and calls, in a worker thread,
+
+```python
+emergence.api.analyze(kind: str, source: dict) -> dict
+# source = {data_dir, world_id, branch_id, data_label, mock,
+#           segments: [{world_id, branch_id, max_tick}],     # ancestry when requested
+#           tables: {events|births|interventions|snapshots: [parquet paths]}}
+```
+
+Missing module or function, `NotImplementedError`, or a result with `status: "unavailable"`
+produces `status: "unavailable"`; exceptions produce `status: "error"`. The server adds
+`mock`/`data_label` and never fabricates results.
+
+## Measured performance
+
+See [benchmarks/server/README.md](../../benchmarks/server/README.md) for commands and full
+tables. All numbers there were measured on this project's 4 vCPU / 16 GB cloud VM with the
+fixture adapter (SYNTHETIC) and are not representative of other hardware.
+
+## Known limitations
+
+* Only the fixture adapter runs today; `mock_jax`, `engine1` and trained policies are slots.
+* Sessions are in-memory: a server restart stops running worlds (their checkpoints, branches and
+  history persist).
+* One worker thread per world shares the GIL with the event loop and other worlds; adapters that
+  release the GIL (NumPy, JAX) scale better. A process-per-world mode is not implemented.
+* The analytics endpoints return `unavailable` until `emergence.api.analyze` lands.

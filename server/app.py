@@ -26,6 +26,7 @@ from server.models import (
     AgentResponse,
     AnalyticsResponse,
     BranchInfo,
+    CapabilitiesOut,
     CheckpointInfo,
     CheckpointRequest,
     DeletedResponse,
@@ -35,9 +36,11 @@ from server.models import (
     ExperimentInfo,
     ForkRequest,
     HealthResponse,
+    HistoryPage,
     InterventionRecord,
     InterventionRequest,
     RestoreRequest,
+    RunState,
     SpeedRequest,
     StepRequest,
     StreamClientMessage,
@@ -103,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "mock=true and data_label=SYNTHETIC in every payload.",
         lifespan=lifespan,
         responses=ERRORS,
+        generate_unique_id_function=lambda route: route.name,
     )
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
                        allow_methods=["*"], allow_headers=["*"])
@@ -151,7 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         s = await asyncio.to_thread(m.create_world, body)
         if body.initialize:
             s.transition("init")
-            await wait(s.submit("init"))
+            await wait(s.submit("init", revert=RunState.created))
         return world_info(s)
 
     @app.get("/worlds", response_model=list[WorldInfo], tags=["worlds"])
@@ -182,7 +186,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
               responses={202: {"model": WorldInfo}})
     async def init_world(s: W, wait_for: Annotated[bool, Query(alias="wait")] = True):
         s.transition("init")
-        fut = s.submit("init")
+        fut = s.submit("init", revert=RunState.created)
         if not wait_for:
             return JSONResponse(status_code=202, content=json.loads(
                 WorldInfo.model_validate(world_info(s)).model_dump_json()))
@@ -260,7 +264,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "segments": [{"world_id": w, "branch_id": b, "max_tick": t} for w, b, t in segs],
                 "rows": out, "mock": s.mock, "data_label": s.data_label}
 
-    @app.get("/worlds/{world_id}/history/{table}", tags=["history"],
+    @app.get("/worlds/{world_id}/history/{table}", tags=["history"], response_model=HistoryPage,
              description="Raw rows of births, interventions or snapshots (contract columns).")
     async def history(
         s: W, m: M, table: Literal["births", "interventions", "snapshots"],
@@ -270,7 +274,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         include_ancestry: bool = False,
         limit: Annotated[int, Query(ge=1, le=10_000)] = 500,
         offset: Annotated[int, Query(ge=0)] = 0,
-    ) -> dict[str, Any]:
+    ):
         rows, total, segs = await asyncio.to_thread(
             m.query_events, s, table, branch_id, include_ancestry, tick_from, tick_to, [],
             agent_id, limit, offset)
@@ -307,8 +311,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def list_interventions(s: W):
         return s.interventions()
 
-    @app.get("/worlds/{world_id}/capabilities", tags=["interventions"])
-    async def capabilities(s: W) -> dict[str, Any]:
+    @app.get("/worlds/{world_id}/capabilities", tags=["interventions"],
+             response_model=CapabilitiesOut)
+    async def capabilities(s: W):
         return caps_to_dict(s.caps)
 
     # checkpoints and branching
@@ -334,7 +339,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def restore(s: W, m: M, body: RestoreRequest):
         m.registry.checkpoint(body.checkpoint_id)
         prev = s.transition("restore")
-        await wait(s.submit("restore", resume=prev, checkpoint_id=body.checkpoint_id,
+        await wait(s.submit("restore", revert=prev, checkpoint_id=body.checkpoint_id,
                             branch_name=body.branch_name, mode="restore"))
         return world_info(s)
 
@@ -413,7 +418,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 for wid in arm["world_ids"]:
                     s = m.get(wid)
                     s.transition("init")
-                    await wait(s.submit("init"))
+                    await wait(s.submit("init", revert=RunState.created))
         for arm, spec in zip(rec["arms"], body.arms, strict=True):
             for wid in arm["world_ids"]:
                 for iv in spec.interventions:

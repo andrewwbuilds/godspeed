@@ -83,7 +83,7 @@ class WorldManager:
                                         f"scheduled_tick {iv.scheduled_tick} is before the fork "
                                         f"tick {m['tick']}")
             child.transition("restore")
-            fut = child.submit("restore", resume=None, checkpoint_id=checkpoint_id,
+            fut = child.submit("restore", checkpoint_id=checkpoint_id,
                                branch_name=branch_name, mode="fork", policy_mode=policy_mode)
         except ApiError:
             self.delete_world(child.world_id)

@@ -92,6 +92,7 @@ class Command:
     args: dict[str, Any]
     future: concurrent.futures.Future
     resume: RunState | None = None
+    revert: RunState | None = None
 
 
 class WorldSession:
@@ -164,10 +165,12 @@ class WorldSession:
         self._status()
         return prev
 
-    def submit(self, name: str, resume: RunState | None = None, **args: Any
-               ) -> concurrent.futures.Future:
+    def submit(self, name: str, resume: RunState | None = None,
+               revert: RunState | None = None, **args: Any) -> concurrent.futures.Future:
+        """Queue a worker command; state becomes ``resume`` (default paused) on success and
+        ``revert`` (default ``resume``) when it fails validation."""
         fut: concurrent.futures.Future = concurrent.futures.Future()
-        self._q.put(Command(name, args, fut, resume))
+        self._q.put(Command(name, args, fut, resume, revert or resume))
         return fut
 
     def start(self) -> None:
@@ -369,8 +372,7 @@ class WorldSession:
             result = getattr(self, f"_cmd_{cmd.name}")(**cmd.args)
         except ApiError as exc:
             with self.lock:
-                if cmd.resume is not None:
-                    self.state = cmd.resume
+                self.state = cmd.revert or S.paused
             self._status()
             cmd.future.set_exception(exc)
             return
@@ -392,6 +394,7 @@ class WorldSession:
             if not due:
                 return
             self.pending = [r for r in self.pending if r not in due]
+            self.applied.extend(due)
         due.sort(key=lambda r: (r["requested_tick"] if r["requested_tick"] is not None else t,
                                 r["_order"]))
         batches = []
@@ -400,8 +403,9 @@ class WorldSession:
             try:
                 res = self.sim.apply_intervention(rec["intervention_type"], region,
                                                   rec["parameters"])
-                rec.update(status="applied", applied_tick=t, result=dict(res.summary),
-                           branch_id=self.branch["branch_id"])
+                with self.lock:
+                    rec.update(status="applied", applied_tick=t, result=dict(res.summary),
+                               branch_id=self.branch["branch_id"])
                 self.writer.append_intervention(rec)
                 payload = {"intervention_id": rec["intervention_id"],
                            "intervention_type": rec["intervention_type"],
@@ -414,9 +418,8 @@ class WorldSession:
                 self.m.registry.record_intervention(self.branch["branch_id"],
                                                     self._public(rec))
             except Exception as exc:  # noqa: BLE001
-                rec.update(status="failed", applied_tick=t, result={"error": str(exc)})
-            with self.lock:
-                self.applied.append(rec)
+                with self.lock:
+                    rec.update(status="failed", applied_tick=t, result={"error": str(exc)})
         ev = EventBatch.concat(batches)
         self._store(ev, BirthBatch.empty())
         self._pending_stream_events = ev

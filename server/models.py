@@ -265,6 +265,16 @@ class EventsPage(BaseModel):
     data_label: str
 
 
+class HistoryPage(BaseModel):
+    world_id: int
+    table: str
+    total: int
+    rows: list[dict[str, Any]]
+    segments: list[dict[str, Any]]
+    mock: bool
+    data_label: str
+
+
 class AgentResponse(BaseModel):
     world_id: int
     branch_id: str
