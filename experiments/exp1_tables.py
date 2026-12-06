@@ -347,8 +347,12 @@ def main() -> None:
     if args.run_id_tag == "none":
         runs = [r for r in runs if re.search(r"-s\d+(-g[0-9.]+)?-b\d+$", r["run_id"])]
     elif args.run_id_tag:
-        runs = [r for r in runs if f"-{args.run_id_tag.lstrip('-')}-" in r["run_id"]
-                or r["run_id"].split("-b")[0].endswith(f"-{args.run_id_tag.lstrip('-')}")]
+        tag = args.run_id_tag.lstrip("-")
+        runs = [
+            r
+            for r in runs
+            if f"-{tag}-" in r["run_id"] or r["run_id"].endswith(f"-{tag}")
+        ]
     arms = [a for a in ARM_ORDER if any(r["arm"] == a for r in runs)]
     tasks = sorted({task_of(r["run_id"]) for r in runs})
     lines = [
