@@ -219,6 +219,51 @@ For a selected run, the explorer shows p(m \| c) and p(c \| m) for an environmen
 
 Rows with fewer than 20 counts are greyed out (presentation threshold, not a statistical claim). A cell flag reads "symbol 7 co-occurs with patch-north more than chance (exploratory)", never "symbol 7 means north". A matching table from arm (vi), or from the same run's frozen-head control when available, is shown beside it, because shared-trunk artifacts produce exactly such tables.
 
+### A3.6 Ruling: one-step CIC is descriptive, not causal (GODS-11 caveat, accepted)
+
+**Question.** GODS-11 reports CIC as descriptive rather than as a causal quantity, on the grounds
+that under any episode marginal a fixed message → response map also yields CIC = H(m). Is that
+framing right, and what may the UI say?
+
+**Ruling: agreed, and it is a stronger constraint than it first looks.** Take any evaluation
+episode. If the listener's response is a deterministic function of the message, `p(a | m)` is a
+permutation matrix, so
+
+    CIC = Σ_m p(m) Σ_a p(a|m) log [p(a|m)/p(a)] = Σ_m p(m) log [1/p(m)] = H(m),
+
+i.e. one-step CIC coincides with the speaker's message entropy *whatever* the episode marginal is,
+and it is therefore bounded above by H(m) in general. Consequences:
+
+1. A confident population that always uses one symbol scores **CIC ≈ 0 while listening perfectly**
+   (H(m) ≈ 0). CIC is never displayed without H(m) beside it: `emergence.communication.cue_measures`
+   returns `speaker_entropy_bits` (the ceiling), `routine_symbol_share` and the samples-per-cell gate
+   with `cic_one_step_bits`, and no surface may show the CIC alone.
+2. CIC is a property of the *joint distribution observed in an episode*, not of the policy's use of
+   the message: a shared cause (the patch) reaching both speaker and listener through independent
+   channels produces the same joint. The event-level estimator in `emergence` is therefore labelled
+   L2 at most, and equals the listening MI computed on the same co-occurrences — measured to agree
+   with the learning side's sufficient-statistic estimator within 0.03 bits on the shared fixture
+   ([crosscheck_cic.md](crosscheck_cic.md)).
+3. The causal claim rests on the **interventions plus across-arm contrasts**: removal, shuffle,
+   substitution, delay and speaker ablation against the randomized control, after Holm over the
+   pre-registered family, with arms (i) no-comm and (vi) frozen symbol head as the null references.
+   Only those reach L3, and only for the population they were run on (timeline forks share trained
+   weights and are reported as "validated in this world", never as a general finding).
+4. The counterfactual CIC of Lowe et al. (re-evaluating the listener over all 17 symbols for the
+   same states) is a *different* quantity and is not estimated from logged events at all: the engine
+   flags `requires_policy_reevaluation: true` and the learning harness supplies it.
+
+**Wording that follows.** UI copy for an event-derived CIC: "symbols and listeners' responses are
+mutually informative (X bits; speaker entropy Y bits)" with evidence level L2. It may say
+"listeners' behaviour depends on symbols" only after the intervention contrast passes. It never says
+that a symbol *means* anything, that listeners *understand*, or that a protocol exists.
+
+**Fixture and measurement.** `mocks/analytics_fixtures/crosscheck_cic.py` (SYNTHETIC, closed-form
+CIC: a fixed map gives exactly H(m) = 2.000 bits for a uniform 4-symbol alphabet; a 0.5-fidelity
+channel gives 0.451 bits; independent messages and actions give 0). Both implementations reproduce
+those values, and the ceiling identity is checked by construction: the uniform `planted` case is the
+case where CIC = H(m) exactly, which is the caveat itself.
+
 ## A4. Do symbols carry information unavailable from the receiver's own observations?
 
 ### A4.1 Conditional MI
