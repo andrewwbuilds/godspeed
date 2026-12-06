@@ -1,0 +1,395 @@
+{
+ "benchmark": "bench_events",
+ "data_label": "SYNTHETIC",
+ "mock": true,
+ "data_note": "All numbers come from the server's NumPy fixture world (adapter=fixture), which is SYNTHETIC orchestration test data, not the GODSEED simulation.",
+ "measured": true,
+ "quick": false,
+ "seed": 0,
+ "command": "python benchmarks/server/bench_events.py",
+ "git_sha": "2defb838de53eb7d83af2f3cb549c9e0f349e77d",
+ "started_utc": "2026-12-06T00:49:36.113507+00:00",
+ "wall_seconds": 11.35,
+ "machine": {
+  "cpu_count": 4,
+  "cpu_affinity": 4,
+  "cpu_model": "AMD EPYC",
+  "mem_total_gb": 15.64,
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "python": "3.11.17",
+  "python_impl": "CPython",
+  "gpu": null,
+  "packages": {
+   "numpy": "2.4.6",
+   "orjson": "3.13.0",
+   "msgpack": "1.2.4",
+   "fastapi": "0.165.2",
+   "uvicorn": "0.55.0",
+   "websockets": "17.4",
+   "httpx": "0.29.0",
+   "pyarrow": "26.0.1",
+   "duckdb": "2.0.1",
+   "pydantic": "2.14.4",
+   "starlette": "1.10.0"
+  }
+ },
+ "config": {
+  "flush_rows": 50000,
+  "repeats": 3,
+  "query_repeats": 20,
+  "fixture": {
+   "map": 128,
+   "population": 256,
+   "ticks": 2000,
+   "policy": "random",
+   "movement_telemetry": "aggregated every 10"
+  },
+  "synthetic": {
+   "total_rows": 1000000,
+   "batch_sizes": [
+    10000,
+    100000
+   ],
+   "rows_per_tick": 100,
+   "agents": 1000,
+   "event_type_mix": {
+    "consume": 0.45,
+    "emit": 0.35,
+    "movement_summary": 0.18,
+    "death": 0.02
+   }
+  },
+  "query": {
+   "limit": 500,
+   "api": "EventStore.query (GET /worlds/{id}/events path, without HTTP)"
+  }
+ },
+ "notes": [
+  "rows_per_s includes BranchWriter appends on the caller thread and flush(wait=True) until every Parquet file is written by the writer thread.",
+  "append_only_rows_per_s is what the simulation worker thread pays per row.",
+  "event_bytes_per_row = size of the events/ Parquet files / event rows (snappy, contract schema + extra columns).",
+  "Each query issues a count(*) and a page query (limit 500) as EventStore.query does.",
+  "Fixture rows are SYNTHETIC; synthetic batches are generated with fixture-like types."
+ ],
+ "summary": {
+  "fixture": {
+   "rows_per_s_median": 858427.8537177013,
+   "append_only_rows_per_s_median": 967699.9686338445,
+   "append_s_median": 0.48080191700000796,
+   "flush_s_median": 0.04916637399992396,
+   "total_s_median": 0.5420047799998429,
+   "rows": 465272,
+   "event_bytes_per_row": 5.006770560246455,
+   "event_files": 10,
+   "repeats": 3,
+   "map": 128,
+   "population": 256,
+   "ticks": 2000,
+   "rows_per_tick_mean": 232.51974012993503
+  },
+  "synthetic_10000": {
+   "rows_per_s_median": 2471246.9307561074,
+   "append_only_rows_per_s_median": 2954791.367056321,
+   "append_s_median": 0.33843337000007523,
+   "flush_s_median": 0.05533206300015081,
+   "total_s_median": 0.40465401799974643,
+   "rows": 1000000,
+   "event_bytes_per_row": 7.223267,
+   "event_files": 20,
+   "repeats": 3,
+   "batch_rows": 10000,
+   "batches": 100
+  },
+  "synthetic_100000": {
+   "rows_per_s_median": 2996605.0981421582,
+   "append_only_rows_per_s_median": 3327338.268334359,
+   "append_s_median": 0.30054052800005593,
+   "flush_s_median": 0.033170443999551935,
+   "total_s_median": 0.33371097199960786,
+   "rows": 1000000,
+   "event_bytes_per_row": 6.498552,
+   "event_files": 10,
+   "repeats": 3,
+   "batch_rows": 100000,
+   "batches": 10
+  },
+  "queries": {
+   "dataset_rows": 1000000,
+   "dataset_files": 20,
+   "event_type_and_tick_range": {
+    "cold_ms": 47.92606299997715,
+    "warm_ms_median": 52.66850000020895,
+    "warm_ms_p95": 60.68953530013914,
+    "total_matches": 35092
+   },
+   "tick_range_only": {
+    "cold_ms": 34.041998000247986,
+    "warm_ms_median": 36.21768750008414,
+    "warm_ms_p95": 45.07027635017948,
+    "total_matches": 100100
+   },
+   "agent": {
+    "cold_ms": 49.86045999976341,
+    "warm_ms_median": 50.594349999983024,
+    "warm_ms_p95": 62.92446870004369,
+    "total_matches": 987
+   }
+  }
+ },
+ "raw": {
+  "fixture": {
+   "map": 128,
+   "population_config": 256,
+   "ticks": 2000,
+   "population_end": 508,
+   "record_s": 2.945808561999911,
+   "event_type_counts": {
+    "consume": 255797,
+    "emit": 96916,
+    "movement_summary": 101797,
+    "death": 5127
+   },
+   "runs": [
+    {
+     "rows": 465272,
+     "event_rows": 459637,
+     "append_s": 0.6905972069998825,
+     "flush_s": 0.04916637399992396,
+     "total_s": 0.7397635809998064,
+     "rows_per_s": 628946.885126698,
+     "append_only_rows_per_s": 673724.126428561,
+     "event_files": 10,
+     "events_disk_bytes": 2301297,
+     "event_bytes_per_row": 5.006770560246455,
+     "total_disk_bytes": 2375843
+    },
+    {
+     "rows": 465272,
+     "event_rows": 459637,
+     "append_s": 0.48080191700000796,
+     "flush_s": 0.061202862999834906,
+     "total_s": 0.5420047799998429,
+     "rows_per_s": 858427.8537177013,
+     "append_only_rows_per_s": 967699.9686338445,
+     "event_files": 10,
+     "events_disk_bytes": 2301297,
+     "event_bytes_per_row": 5.006770560246455,
+     "total_disk_bytes": 2375843
+    },
+    {
+     "rows": 465272,
+     "event_rows": 459637,
+     "append_s": 0.4760677509998459,
+     "flush_s": 0.04409406000013405,
+     "total_s": 0.5201618109999799,
+     "rows_per_s": 894475.5077377603,
+     "append_only_rows_per_s": 977323.0785383541,
+     "event_files": 10,
+     "events_disk_bytes": 2301297,
+     "event_bytes_per_row": 5.006770560246455,
+     "total_disk_bytes": 2375843
+    }
+   ]
+  },
+  "synthetic_10000": {
+   "batch_rows": 10000,
+   "batches": 100,
+   "runs": [
+    {
+     "rows": 1000000,
+     "event_rows": 1000000,
+     "append_s": 0.33843337000007523,
+     "flush_s": 0.10345913399987694,
+     "total_s": 0.44189250399995217,
+     "rows_per_s": 2262993.807200016,
+     "append_only_rows_per_s": 2954791.367056321,
+     "event_files": 20,
+     "events_disk_bytes": 7223267,
+     "event_bytes_per_row": 7.223267,
+     "total_disk_bytes": 7223267
+    },
+    {
+     "rows": 1000000,
+     "event_rows": 1000000,
+     "append_s": 0.3493219549995956,
+     "flush_s": 0.05533206300015081,
+     "total_s": 0.40465401799974643,
+     "rows_per_s": 2471246.9307561074,
+     "append_only_rows_per_s": 2862688.6621001465,
+     "event_files": 20,
+     "events_disk_bytes": 7223267,
+     "event_bytes_per_row": 7.223267,
+     "total_disk_bytes": 7223267
+    },
+    {
+     "rows": 1000000,
+     "event_rows": 1000000,
+     "append_s": 0.3266182500001378,
+     "flush_s": 0.055071365000003425,
+     "total_s": 0.3816896150001412,
+     "rows_per_s": 2619929.8086735476,
+     "append_only_rows_per_s": 3061678.2742531323,
+     "event_files": 20,
+     "events_disk_bytes": 7223267,
+     "event_bytes_per_row": 7.223267,
+     "total_disk_bytes": 7223267
+    }
+   ]
+  },
+  "synthetic_100000": {
+   "batch_rows": 100000,
+   "batches": 10,
+   "runs": [
+    {
+     "rows": 1000000,
+     "event_rows": 1000000,
+     "append_s": 0.3063112589998127,
+     "flush_s": 0.06034287800002858,
+     "total_s": 0.3666541369998413,
+     "rows_per_s": 2727365.9263264574,
+     "append_only_rows_per_s": 3264653.0958909723,
+     "event_files": 10,
+     "events_disk_bytes": 6498552,
+     "event_bytes_per_row": 6.498552,
+     "total_disk_bytes": 6498552
+    },
+    {
+     "rows": 1000000,
+     "event_rows": 1000000,
+     "append_s": 0.30054052800005593,
+     "flush_s": 0.033170443999551935,
+     "total_s": 0.33371097199960786,
+     "rows_per_s": 2996605.0981421582,
+     "append_only_rows_per_s": 3327338.268334359,
+     "event_files": 10,
+     "events_disk_bytes": 6498552,
+     "event_bytes_per_row": 6.498552,
+     "total_disk_bytes": 6498552
+    },
+    {
+     "rows": 1000000,
+     "event_rows": 1000000,
+     "append_s": 0.28168245699998806,
+     "flush_s": 0.03298799499998495,
+     "total_s": 0.314670451999973,
+     "rows_per_s": 3177927.8723001475,
+     "append_only_rows_per_s": 3550096.8382991715,
+     "event_files": 10,
+     "events_disk_bytes": 6498552,
+     "event_bytes_per_row": 6.498552,
+     "total_disk_bytes": 6498552
+    }
+   ]
+  },
+  "queries": {
+   "dataset": {
+    "rows": 1000000,
+    "ticks": 10000,
+    "agents": 1000,
+    "files": 20
+   },
+   "event_type_and_tick_range": {
+    "tick_from": 3999,
+    "tick_to": 4999,
+    "event_type": [
+     "emit"
+    ],
+    "cold_ms": 47.92606299997715,
+    "warm_ms_median": 52.66850000020895,
+    "warm_ms_p95": 60.68953530013914,
+    "warm_ms_min": 35.96774500010724,
+    "total_matches": 35092,
+    "rows_returned": 500,
+    "times_ms": [
+     47.92606299997715,
+     39.306320999912714,
+     52.57789100005539,
+     61.13887199990131,
+     44.57077600000048,
+     39.33279099965148,
+     52.780768999582506,
+     49.666841000089335,
+     51.09239100011109,
+     53.55172400004449,
+     59.73691200006215,
+     60.35209899982874,
+     60.66588600015166,
+     60.37446700020155,
+     56.93935099998271,
+     43.44527300008849,
+     35.96774500010724,
+     52.759109000362514,
+     54.0412909999759,
+     38.86340500002916,
+     43.655871999817464
+    ]
+   },
+   "tick_range_only": {
+    "tick_from": 3999,
+    "tick_to": 4999,
+    "cold_ms": 34.041998000247986,
+    "warm_ms_median": 36.21768750008414,
+    "warm_ms_p95": 45.07027635017948,
+    "warm_ms_min": 29.781195999930787,
+    "total_matches": 100100,
+    "rows_returned": 500,
+    "times_ms": [
+     34.041998000247986,
+     44.229257999631955,
+     41.583275999983016,
+     43.58011300018916,
+     44.90130300018791,
+     35.81665599995176,
+     32.80140600008963,
+     36.36923200019737,
+     39.10289399982503,
+     35.28937900000528,
+     38.95745399995576,
+     31.944271000156732,
+     39.28457199981494,
+     29.781195999930787,
+     36.06614299997091,
+     34.62720400011676,
+     33.012355000209936,
+     43.614681999770255,
+     48.2807700000194,
+     33.18022400026166,
+     34.67269299972031
+    ]
+   },
+   "agent": {
+    "agent_id": 123,
+    "cold_ms": 49.86045999976341,
+    "warm_ms_median": 50.594349999983024,
+    "warm_ms_p95": 62.92446870004369,
+    "warm_ms_min": 45.8748870000818,
+    "total_matches": 987,
+    "rows_returned": 500,
+    "times_ms": [
+     49.86045999976341,
+     45.8748870000818,
+     46.84863000011319,
+     52.8936989999238,
+     50.35673600013979,
+     50.117128000238154,
+     52.08929399987028,
+     50.83196399982626,
+     46.52996200002235,
+     51.001921000079165,
+     48.71137899999667,
+     62.871650000033696,
+     49.734141000044474,
+     51.26905900033307,
+     47.75515399978758,
+     48.92985600008615,
+     46.55130299988741,
+     63.92802400023356,
+     56.47748399996999,
+     58.799397999791836,
+     51.59261800008608
+    ]
+   }
+  }
+ }
+}
