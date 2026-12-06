@@ -18,8 +18,8 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from contracts import spec
-from contracts.types import AgentAction, Observation
+from simulation import spec
+from simulation.types import AgentAction, Observation
 
 AT = spec.ActionType
 D = spec.Direction

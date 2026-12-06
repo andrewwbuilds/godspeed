@@ -39,8 +39,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from contracts import spec
-from contracts.types import AgentAction, BirthEvent, Transition, WorldIntervention
+from simulation import spec
+from simulation.types import AgentAction, BirthEvent, Transition, WorldIntervention
 
 from . import actions as A
 from . import biology, ecology, grid, lifecycle, persistence

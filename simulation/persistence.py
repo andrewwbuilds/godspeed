@@ -32,7 +32,7 @@ from typing import Any
 import jax
 import numpy as np
 
-from contracts import spec
+from simulation import spec
 
 from .config import WorldConfig
 

@@ -12,7 +12,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from contracts import spec
+from simulation import spec
 
 from .config import WorldConfig
 

@@ -7,8 +7,8 @@ from typing import Any
 import jax.numpy as jnp
 import numpy as np
 
-from contracts import spec
-from contracts.types import WorldSnapshot
+from simulation import spec
+from simulation.types import WorldSnapshot
 
 from .config import Trait, WorldConfig
 from .state import F32, I32, WorldState

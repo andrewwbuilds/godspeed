@@ -7,7 +7,7 @@ import numpy as np
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from contracts.types import AgentAction
+from simulation.types import AgentAction
 from simulation import env
 from simulation.config import WorldConfig
 from tests.simulation.helpers import check_invariants

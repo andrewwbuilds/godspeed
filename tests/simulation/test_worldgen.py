@@ -4,7 +4,7 @@ import jax
 import numpy as np
 import pytest
 
-from contracts import spec
+from simulation import spec
 from simulation.config import WorldConfig
 from simulation.worldgen import generate_terrain
 

@@ -31,7 +31,7 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from contracts import spec
+from simulation import spec
 
 from . import grid
 from .actions import claim_winners, flat_index, material_kind

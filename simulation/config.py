@@ -14,7 +14,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from contracts import spec
+from simulation import spec
 
 RESOURCE_MODES = ("clustered", "homogeneous", "seasonal", "adversarial")
 

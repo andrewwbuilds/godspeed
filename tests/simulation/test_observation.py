@@ -3,7 +3,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from contracts import spec
+from simulation import spec
 from simulation import env, scenarios
 from tests.simulation.helpers import act
 

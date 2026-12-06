@@ -6,8 +6,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from contracts import spec
-from contracts.types import WorldIntervention
+from simulation import spec
+from simulation.types import WorldIntervention
 from simulation import env, fixtures, scenarios
 from simulation.config import WorldConfig
 from simulation.events import events_to_records

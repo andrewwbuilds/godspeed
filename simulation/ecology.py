@@ -19,7 +19,7 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from contracts import spec
+from simulation import spec
 
 from .config import WorldConfig
 from .state import F32, I32, HazardState, WorldState

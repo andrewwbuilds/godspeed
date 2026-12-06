@@ -13,7 +13,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from contracts import spec
+from simulation import spec
 
 from .config import WorldConfig
 from .state import F32, I32, ORIENT_DELTA, WorldState

@@ -30,8 +30,8 @@ from typing import Any
 import jax.numpy as jnp
 import numpy as np
 
-from contracts import spec
-from contracts.types import SimulationEvent
+from simulation import spec
+from simulation.types import SimulationEvent
 
 from .config import WorldConfig
 from .state import F32, I32

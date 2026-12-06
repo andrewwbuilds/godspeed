@@ -20,8 +20,8 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 
-from contracts import spec
-from contracts.types import ActionMask, Observation, ReceivedSignals
+from simulation import spec
+from simulation.types import ActionMask, Observation, ReceivedSignals
 
 from . import biology, ecology, grid
 from .config import Trait, WorldConfig

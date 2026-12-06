@@ -24,7 +24,7 @@ import json
 import jax
 import numpy as np
 
-from contracts import spec
+from simulation import spec
 
 from . import env
 from .config import WorldConfig, load_config

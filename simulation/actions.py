@@ -37,7 +37,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from contracts import spec
+from simulation import spec
 
 from . import biology, grid
 from .config import Trait, WorldConfig
