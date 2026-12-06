@@ -7,6 +7,8 @@ export const SCREENS: { id: Screen; label: string; glyph: string }[] = [
   { id: 'communication', label: 'Communication', glyph: '◌' },
   { id: 'technology', label: 'Technology', glyph: '⬡' },
   { id: 'timeline', label: 'Timeline', glyph: '⟿' },
+  { id: 'branches', label: 'Branches', glyph: '⑂' },
+  { id: 'replay', label: 'Replay', glyph: '⏴⏵' },
   { id: 'lab', label: 'Laboratory', glyph: '⚗' },
 ];
 

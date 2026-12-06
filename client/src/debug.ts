@@ -26,6 +26,10 @@ export interface DebugHandle {
   ui(): ReturnType<typeof useUi.getState>;
   heapBytes(): number | null;
   sampleStats(): { nonBackground: number; distinct: number } | null;
+  /** Mean of the first resource channel per cell (0..1, quantised grid), null before a keyframe. */
+  resourceMean(): number | null;
+  /** Terrain code at a cell from the latest keyframe, null before one arrives. */
+  terrainAt(row: number, col: number): number | null;
 }
 
 declare global {
@@ -68,6 +72,21 @@ export function installDebugHandle(session: Session, renderer: { current: WorldR
     heapBytes: () => {
       const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       return m ? m.usedJSHeapSize : null;
+    },
+    resourceMean: () => {
+      const r = session.model.resources;
+      if (!r || r.channels < 1) return null;
+      const cells = r.data.length / r.channels;
+      if (cells <= 0) return null;
+      let sum = 0;
+      for (let i = 0; i < cells; i++) sum += r.data[i]!;
+      return sum / cells;
+    },
+    terrainAt: (row, col) => {
+      const w = session.model.world;
+      if (!w) return null;
+      if (row < 0 || col < 0 || row >= w.height || col >= w.width) return null;
+      return w.terrain[row * w.width + col] ?? null;
     },
   };
 }

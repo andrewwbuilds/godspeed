@@ -12,6 +12,8 @@ import { Hud } from './ui/Hud';
 import { Inspector } from './ui/Inspector';
 import { NavRail, SCREENS } from './ui/NavRail';
 import { OverlayPanel } from './ui/OverlayPanel';
+import { InterventionMarks } from './ui/InterventionMarks';
+import { InterventionPanel } from './ui/InterventionPanel';
 import { Timeline } from './ui/Timeline';
 import { WorldView } from './ui/WorldView';
 import { DashboardScreen } from './ui/screens/DashboardScreen';
@@ -20,6 +22,8 @@ import { CommunicationScreen } from './ui/screens/CommunicationScreen';
 import { TechnologyScreen } from './ui/screens/TechnologyScreen';
 import { TimelineScreen } from './ui/screens/TimelineScreen';
 import { LabScreen } from './ui/screens/LabScreen';
+import { BranchesScreen } from './ui/screens/BranchesScreen';
+import { ReplayScreen } from './ui/screens/ReplayScreen';
 import { installDebugHandle } from './debug';
 
 export interface InitialSession {
@@ -193,6 +197,8 @@ export function App({ initial }: { initial: InitialSession | null }) {
             <EventFeed />
             <Inspector />
             <Timeline />
+            <InterventionMarks />
+            <InterventionPanel />
             <ControlError />
           </main>
         ) : (
@@ -202,6 +208,8 @@ export function App({ initial }: { initial: InitialSession | null }) {
             {screen === 'communication' && <CommunicationScreen />}
             {screen === 'technology' && <TechnologyScreen />}
             {screen === 'timeline' && <TimelineScreen />}
+            {screen === 'branches' && <BranchesScreen />}
+            {screen === 'replay' && <ReplayScreen />}
             {screen === 'lab' && <LabScreen />}
             <ControlError />
           </div>
