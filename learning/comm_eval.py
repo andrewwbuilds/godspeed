@@ -128,7 +128,15 @@ def make_episode_fn(env, cfg, horizon: int, intervention: ChannelIntervention,
                 ctx_counts = ctx_counts + jnp.einsum("ac,ame->cme", onehot, contrib)
                 ctx_n = ctx_n + onehot.T @ has.sum(axis=1).astype(jnp.float32)
 
-            next_state, next_obs, next_info = env.step(state, out.action, k_env)
+            action = out.action
+            if intervention.kind == "fresh_speaker":
+                # MISMATCH TEST (Experiment 2c): the listener keeps its policy, the speaker it
+                # hears is untrained — every would-be emission becomes a uniform draw.
+                speaking = action.emitted_symbol != SILENT
+                draw = jax.random.randint(k_chan, action.emitted_symbol.shape, 0, NUM_SYMBOLS,
+                                          dtype=jnp.int32)
+                action = action.replace(emitted_symbol=jnp.where(speaking, draw, SILENT))
+            next_state, next_obs, next_info = env.step(state, action, k_env)
             dpos = next_state.pos - next_state.patch_center[None, :]
             rec = dict(
                 alive=info.alive,
@@ -137,7 +145,7 @@ def make_episode_fn(env, cfg, horizon: int, intervention: ChannelIntervention,
                 patch=state.patch_center,
                 action_type=out.action.action_type,
                 direction=out.action.direction,
-                emitted=out.action.emitted_symbol,
+                emitted=action.emitted_symbol,
                 emit_probs=emit_probs,
                 received=obs_in.received_signals,
                 food=next_info.food_consumed,

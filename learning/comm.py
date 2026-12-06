@@ -8,6 +8,10 @@ Channel modes (``PPOConfig.comm_mode``, the Experiment-2 "arm"):
 * ``silent``: the channel is absent in training and test: received symbols are all
   NO_MESSAGE, sender features are zeroed, and the emitted-symbol head is masked to SILENT
   only, so no symbol can be emitted and no emission cost can be paid.
+* ``receive_only``: **SCAFFOLDING (INDUCTIVE BIAS)** — reception is untouched (so an
+  oracle-written message reaches the listener) while the emitted-symbol head is masked to
+  SILENT, so the speaker cannot say anything and pays no emission cost. It exists for the
+  Experiment-2c scaffold phase only; no experiment arm uses it as its final channel.
 
 Test-time ablations (``PPOConfig.comm_ablation``, unchanged semantics):
 * ``none``: unchanged.
@@ -33,7 +37,7 @@ import jax.numpy as jnp
 
 from contracts import NO_MESSAGE, NUM_SYMBOLS, SILENT, ActionMask, Observation
 
-ChannelMode = Literal["learned", "random", "silent"]
+ChannelMode = Literal["learned", "random", "silent", "receive_only"]
 
 
 def apply_comm_ablation(obs: Observation, mode: str, key: jax.Array | None = None) -> Observation:
@@ -87,10 +91,17 @@ def silent_channel(obs: Observation) -> Observation:
     )
 
 
+def receive_only(obs: Observation) -> Observation:
+    """Hear everything, say nothing (SCAFFOLDING (INDUCTIVE BIAS), Experiment 2c)."""
+    return obs.replace(action_mask=silent_emission_mask(obs.action_mask))
+
+
 def apply_channel(obs: Observation, mode: str, key: jax.Array | None = None) -> Observation:
     """Apply the arm's training/test channel mode to an observation batch."""
     if mode == "learned":
         return obs
+    if mode == "receive_only":
+        return receive_only(obs)
     if mode == "random":
         if key is None:
             raise ValueError("random channel mode needs a random key")
