@@ -1,0 +1,21 @@
+{
+ "gate_pass": true,
+ "hedges_g": 26.372691954944926,
+ "no_comm_ci": [
+  0.07842509008902304,
+  0.10547383569222696
+ ],
+ "no_comm_food": 0.091949462890625,
+ "oracle_ci": [
+  0.6068460284144799,
+  0.6476095379917701
+ ],
+ "oracle_food": 0.627227783203125,
+ "p_holm_over_family_of_5": 7.580264894170591e-08,
+ "rollout_len": 64,
+ "runs": 4,
+ "task": "information_sharing_survival",
+ "updates": 600,
+ "welch_p": 7.580264894170591e-08,
+ "worlds": 8
+}

@@ -399,7 +399,9 @@ def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodePro
 
     inter_rows = []
     if interventions:
-        emit = np.concatenate([e["record"]["emitted"].ravel() for e in intact])
+        emit = np.concatenate(
+            [e["record"]["emitted"][np.asarray(e["record"]["alive"])] for e in intact]
+        )
         dirs = np.concatenate(_emitter_directions(intact))
         table = np.asarray(measure_substitution_table(emit, dirs), np.int32)
         for spec in INTERVENTIONS:

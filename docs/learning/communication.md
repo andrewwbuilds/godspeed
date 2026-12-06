@@ -247,7 +247,26 @@ The forced choice, recorded rather than papered over:
    stumble into) makes no-comm nearly as good as oracle, so the information stops being worth
    anything and the gate fails in the other direction — measured in attempts 1-2 above.
 
-Consequently the confirmatory six-arm campaign on the redesigned preset was **not** re-run: the
-gate did not pass at the budget this machine allows, and per the AND-25 instruction the measured
-design log is the deliverable. The archived §6 result on the original M5 preset (all arms silent)
-stands unchanged and remains visible.
+### 7.4 Gate result on the final preset (v3)
+
+`experiments/exp2_gate.py`, 4 runs per arm, 600 updates x 8 worlds x 64 rollout, 32 held-out
+episodes:
+
+| arm | food/listener/tick [95% CI] |
+|---|---|
+| (v) oracle_messages (PRIVILEGED) | 0.627 [0.607, 0.648] |
+| (i) no_comm | 0.092 [0.078, 0.105] |
+
+Hedges' g = 26.4; Welch p = 7.6e-8; Holm-adjusted over the five-contrast family = 7.6e-8; gate
+**passes** (g > 1 and p_holm < 0.01). Learning is bimodal per seed — an earlier 600-update pilot
+at seed 0 stayed at 0.072 — so single runs are not evidence and the gate uses repeated runs.
+
+### 7.5 Six-arm campaign on the validated preset
+
+Run at the gate's budget with **n = 6 runs per arm** (a documented deviation from the
+pre-registered n = 10: ~9-15 min per run on 4 vCPU made 60 runs a 3 h block, so 36 runs were
+affordable). Minimum detectable effect at n = 6, two-sided alpha 0.05, 80% power: d = 1.62; with
+the Holm correction over five contrasts (alpha 0.01): d = 1.97. H2.5 cross-play is deferred for
+the same budget reason and is stated as deferred, not as a null result.
+
+Numbers: §7.6 and `benchmarks/learning/results/exp2_survival/analysis.md`.
