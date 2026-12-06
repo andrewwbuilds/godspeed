@@ -137,3 +137,43 @@ def test_composite_uses_transparent_weights():
 def test_unlabeled_fixture_bundle_store_is_synthetic():
     b = FixtureBundle("t", "planted", 0, {}, {}, make_events(0, [1], "move", [1], None, 0, 0))
     assert b.store().data_label() is DataLabel.SYNTHETIC
+
+
+def test_server_source_with_segments_and_file_lists(tmp_path):
+    """Mirrors GODS-6's source: explicit file lists per table and ancestry segments, where an
+    ancestor branch contributes rows only up to the fork tick."""
+    root = FixtureBundle(
+        "seg", "planted", 0, {}, {}, make_events(0, list(range(0, 100)), "move", 1, None, 0, 0)
+    )
+    root.branch_id = "root"
+    fork = FixtureBundle(
+        "seg", "planted", 0, {}, {}, make_events(0, list(range(51, 80)), "move", 1, None, 0, 0)
+    )
+    fork.branch_id = "fork"
+    root.write(str(tmp_path))
+    fork.write(str(tmp_path))
+    import glob
+
+    files = sorted(glob.glob(f"{tmp_path}/events/world=0/branch=*/events/*.parquet"))
+    source = {
+        "data_dir": str(tmp_path),
+        "world_id": 0,
+        "branch_id": "fork",
+        "data_label": "SYNTHETIC",
+        "mock": False,
+        "segments": [
+            {"world_id": 0, "branch_id": "fork", "max_tick": None},
+            {"world_id": 0, "branch_id": "root", "max_tick": 50},
+        ],
+        "tables": {"events": files, "births": [], "interventions": [], "snapshots": []},
+    }
+    s = EventStore.from_source(source)
+    ticks = s.events()["tick"].to_list()
+    assert sorted(ticks) == list(range(0, 51)) + list(range(51, 80))
+    assert s.duckdb().execute("select count(*) from events").fetchone()[0] == 80
+    assert s.data_label() is DataLabel.SYNTHETIC
+    r = analyze("communications", source)
+    assert r["status"] == "unavailable"  # no emissions in this timeline
+    assert EventStore.from_source({**source, "mock": True}).data_label() is DataLabel.MOCK
+    with pytest.raises(StoreError):
+        EventStore.from_source({**source, "data_label": "REAL"}).data_label()

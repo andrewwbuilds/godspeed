@@ -77,6 +77,7 @@ class EventStore:
     data_dir: str | None = None
     declared_label: str | None = None
     allow_mixed_labels: bool = False
+    segments: tuple[tuple[int, str, int | None], ...] | None = None
     _cache: dict[str, pl.DataFrame] = field(default_factory=dict, repr=False)
 
     # construction -------------------------------------------------------------------------
@@ -86,23 +87,35 @@ class EventStore:
         data_dir: str,
         world_id: int | None = None,
         branch_id: str | None = None,
-        tables: Mapping[str, str] | None = None,
+        tables: Mapping[str, str | Sequence[str]] | None = None,
         data_label: str | None = None,
         allow_mixed_labels: bool = False,
+        segments: Sequence[Mapping[str, Any] | Sequence[Any]] | None = None,
     ) -> EventStore:
         files: dict[str, list[str]] = {}
         w = "*" if world_id is None else str(int(world_id))
         b = "*" if branch_id is None else str(branch_id)
         for name in TABLE_CONTRACTS:
-            if tables and name in tables:
-                pattern = tables[name]
-                if not os.path.isabs(pattern):
-                    pattern = os.path.join(data_dir, pattern)
-            else:
-                pattern = os.path.join(
+            spec = tables.get(name) if tables else None
+            if spec is None:
+                spec = os.path.join(
                     data_dir, "events", f"world={w}", f"branch={b}", name, "*.parquet"
                 )
-            files[name] = sorted(_glob.glob(pattern, recursive=True))
+            patterns = [spec] if isinstance(spec, str) else list(spec)
+            found: list[str] = []
+            for pattern in patterns:
+                if not os.path.isabs(pattern):
+                    pattern = os.path.join(data_dir, pattern)
+                found += _glob.glob(pattern, recursive=True)
+            files[name] = sorted(set(found))
+        segs = None
+        if segments:
+            segs = tuple(
+                (int(x["world_id"]), str(x["branch_id"]), x.get("max_tick"))
+                if isinstance(x, Mapping)
+                else (int(x[0]), str(x[1]), x[2])
+                for x in segments
+            )
         return cls(
             files=files,
             world_id=world_id,
@@ -110,6 +123,7 @@ class EventStore:
             data_dir=data_dir,
             declared_label=data_label,
             allow_mixed_labels=allow_mixed_labels,
+            segments=segs,
         )
 
     @classmethod
@@ -120,7 +134,8 @@ class EventStore:
             world_id=source.get("world_id"),
             branch_id=source.get("branch_id"),
             tables=source.get("tables"),
-            data_label=source.get("data_label"),
+            data_label="MOCK" if source.get("mock") else source.get("data_label"),
+            segments=source.get("segments"),
         )
 
     @classmethod
@@ -139,6 +154,18 @@ class EventStore:
         else:
             raise StoreError(f"table {table!r} not present in store")
         cols = lf.collect_schema().names()
+        if self.segments and "branch_id" in cols:
+            tick = "scheduled_tick" if "scheduled_tick" in cols else "tick"
+            cond = pl.lit(False)
+            for w, b, max_tick in self.segments:
+                c = (pl.col("world_id") == w) & (pl.col("branch_id") == b)
+                if max_tick is not None:
+                    c = c & (pl.col(tick) <= int(max_tick))
+                cond = cond | c
+            lf = lf.filter(cond)
+            if self.world_id is not None:
+                lf = lf.with_columns(pl.lit(self.world_id, pl.Int32).alias("world_id"))
+            return lf
         if self.world_id is not None and "world_id" in cols:
             lf = lf.filter(pl.col("world_id") == self.world_id)
         if self.branch_id is not None and "branch_id" in cols:
@@ -190,8 +217,8 @@ class EventStore:
 
         con = duckdb.connect()
         for name in TABLE_CONTRACTS:
-            if name in self.frames:
-                con.register(name, self.frames[name].to_arrow())
+            if name in self.frames or (self.segments and self.has(name)):
+                con.register(name, self.scan(name).collect().to_arrow())
             elif self.files.get(name):
                 paths = ", ".join("'" + p.replace("'", "''") + "'" for p in self.files[name])
                 where = []
@@ -227,10 +254,7 @@ class EventStore:
             for row in combos.iter_rows(named=True):
                 labels.add(_label_of(row.get("data_label"), row.get("mock")))
         if self.declared_label:
-            declared = _label_of(self.declared_label, None)
-            if labels and declared not in labels and not self.allow_mixed_labels:
-                raise StoreError(f"declared label {declared.value} disagrees with data {labels}")
-            labels.add(declared)
+            labels.add(_label_of(self.declared_label, None))
         if (
             DataLabel.REAL in labels
             and len(labels - {DataLabel.REAL}) > 0
