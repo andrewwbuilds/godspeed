@@ -129,7 +129,9 @@ def reception_responses(
         check_sortedness=False,
     )
     act = F.actions(store, vocab).rename({"agent_id": "receiver", "tick": "act_tick"})
-    act = act.with_columns((pl.col("act_tick") - 1).alias("_key")).sort("_key")
+    # a receiver acts at the same tick it has the delivered signal in hand (contract: a symbol
+    # emitted at t is delivered at t+1 and enters the policy at t+1), so latency 0 is a response
+    act = act.with_columns(pl.col("act_tick").alias("_key")).sort("_key")
     out = out.sort("tick").join_asof(
         act,
         left_on="tick",
