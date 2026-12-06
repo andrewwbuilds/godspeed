@@ -313,6 +313,14 @@ class WorldSession:
         self._stop.set()
         self._q.put(None)
         self._thread.join(timeout=10)
+        while True:
+            try:
+                cmd = self._q.get_nowait()
+            except queue.Empty:
+                break
+            if cmd is not None and not cmd.future.done():
+                cmd.future.set_exception(ApiError(409, "world_closed",
+                                                  f"world {self.world_id} was deleted"))
         if self.writer is not None:
             self.writer.flush()
         self.hub.close()

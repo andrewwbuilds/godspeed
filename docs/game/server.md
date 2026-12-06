@@ -129,8 +129,9 @@ Every error body is `{"error": {"code", "message", "details"}}`.
 | HTTP | codes |
 |---|---|
 | 404 | `world_not_found`, `branch_not_found`, `checkpoint_not_found`, `agent_not_found`, `experiment_not_found`, `no_data` |
-| 409 | `invalid_state_transition`, `not_initialized`, `too_many_worlds`, `branch_has_children`, `branch_live` |
+| 409 | `invalid_state_transition`, `not_initialized`, `too_many_worlds`, `branch_has_children`, `branch_live`, `world_closed` |
 | 422 | `validation_error` (malformed JSON, unknown fields, out-of-range values; `details` = Pydantic errors), `adapter_unavailable`, `policy_mode_unsupported`, `invalid_world_config`, `unsupported_intervention`, `invalid_region`, `invalid_parameters`, `scheduled_tick_in_past`, `checkpoint_corrupt`, `invalid_table`, `invalid_filter`, `invalid_experiment` |
+| 500 | `world_error`: the adapter or policy raised during a command; the world moves to `error` (message in `GET /worlds/{id}`), recover with `restore` |
 
 ## Endpoints
 

@@ -134,7 +134,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     W = Annotated[WorldSession, Depends(world)]
 
     async def wait(fut) -> Any:
-        return await asyncio.wrap_future(fut)
+        try:
+            return await asyncio.wrap_future(fut)
+        except ApiError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(500, "world_error", f"{type(exc).__name__}: {exc}") from exc
 
     # service
 

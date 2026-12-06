@@ -98,3 +98,24 @@ def test_agent_inspection_and_config(client):
     assert cfg["capabilities"]["adapter"] == "fixture"
     assert {i["intervention_type"] for i in cfg["capabilities"]["interventions"]} == {
         "set_terrain", "add_resource", "remove_resource", "set_regrowth_rate"}
+
+
+def test_adapter_failure_moves_world_to_error_and_restore_recovers(client):
+    w = make_world(client)
+    wid = w["world_id"]
+    client.post(f"/worlds/{wid}/step", json={"ticks": 2})
+    ck = client.post(f"/worlds/{wid}/checkpoints").json()["checkpoint_id"]
+    session = client.app.state.manager.get(wid)
+
+    def boom(_obs):
+        raise RuntimeError("policy exploded")
+
+    session.policy.act = boom
+    r = client.post(f"/worlds/{wid}/step", json={"ticks": 1})
+    assert r.status_code == 500 and r.json()["error"]["code"] == "world_error"
+    info = client.get(f"/worlds/{wid}").json()
+    assert info["state"] == "error" and "policy exploded" in info["error"]
+    assert client.post(f"/worlds/{wid}/start").status_code == 409
+    r = client.post(f"/worlds/{wid}/restore", json={"checkpoint_id": ck})
+    assert r.status_code == 200 and r.json()["state"] == "paused" and r.json()["error"] is None
+    assert client.post(f"/worlds/{wid}/step", json={"ticks": 1}).json()["tick"] == 3
