@@ -6,11 +6,14 @@ query layer, interventions validated against adapter capabilities, checkpoint or
 branching. It owns orchestration only: the authoritative simulation belongs to Engineer 1 and
 the policies/learning state to Engineer 2, each behind an adapter.
 
-> **Data labels.** The only simulation available today is the deterministic NumPy **fixture**
-> adapter (`server/adapters/fixture.py`). Every session on it is `mock: true` and
+> **Data labels.** Two mock simulations are available today: the deterministic NumPy
+> **fixture** adapter (`server/adapters/fixture.py`, default) and **mock_jax**, which drives
+> Engineer 2's pure-JAX mock gridworld (`mocks/`) with `agents.baselines` policies
+> (`server/adapters/mock_jax.py`). Every session on either is `mock: true` and
 > `data_label: "SYNTHETIC"` in every REST payload, every stream envelope, every Parquet row and
-> every export filename. Nothing it produces is a simulation or research result. Its policies
-> (`random`, `heuristic`) are labeled baselines (`is_baseline: true`).
+> every export filename. Nothing they produce is a simulation or research result. Their
+> policies (`random`, `heuristic`) are labeled baselines (`is_baseline: true`); the mock_jax
+> heuristic is privileged (reads the true food map).
 
 ## Run
 
@@ -306,7 +309,7 @@ class PolicyAdapter(Protocol):
 | adapter | status |
 |---|---|
 | `fixture` | available; NumPy, deterministic under seed, SYNTHETIC |
-| `mock_jax` | slot for Engineer 2's pure-JAX mock env (mocks/) with agents/baselines policies; returns `adapter_unavailable` until it lands on this branch |
+| `mock_jax` | available; Engineer 2's pure-JAX mock gridworld, one world per session under `jax.jit`, `task` = `food_collection` (default), `obstacle_navigation`, `partial_observability`, `delayed_reward`, `multi_agent`, `reproduction` (food counts scale with map area; reproduction tasks get 4x population slots); policies `random` = `agents.baselines.random_policy`, `heuristic` = `agents.baselines.heuristic_policy` (privileged); interventions `set_terrain` (floor/wall), `add_resource`, `remove_resource`; events `consume`, `emit`, `death` and births (GIVE/ATTACK outcomes are not reported by the mock); SYNTHETIC |
 | `engine1` | placeholder for Engineer 1's simulation; contract in `server/adapters/engine1.py`; returns `adapter_unavailable` |
 | trained policies (`policy: "checkpoint:<ref>"`) | slot for Engineer 2's learning API (`server/adapters/learning.py`); `adapter_unavailable` until wired |
 
@@ -346,7 +349,10 @@ fixture adapter (SYNTHETIC) and are not representative of other hardware.
 
 ## Known limitations
 
-* Only the fixture adapter runs today; `mock_jax`, `engine1` and trained policies are slots.
+* Only mock adapters run today (fixture, mock_jax); `engine1` and trained policies are slots.
+* mock_jax is dispatch-bound on CPU (one unbatched jitted step plus a host transfer per tick);
+  see the benchmarks for its tick rate. Fixed-geometry mock tasks (cue_memory,
+  information_sharing, slot_reuse_fixture) are not exposed.
 * Sessions are in-memory: a server restart stops running worlds (their checkpoints, branches and
   history persist).
 * One worker thread per world shares the GIL with the event loop and other worlds; adapters that
