@@ -1,0 +1,11 @@
+# command: uv run -q --with numpy --with scipy --with pyarrow python docs/analytics/probes/exp1_parquet_probe.py
+# date: 2026-12-06 (2026-12-06T01:54Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 6 GB
+# wall: 27.8 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+rows=245760 build_s=0.19 write_s=0.10 read_s=0.03 MB=3.58
+censored_fraction=0.1186
+welch_hits=1000/1000 (1.000) time_s=11.4
+rmst_ratio_ci_covers_true=178/200 time_s=14.9
+full_stats_s=0.05
