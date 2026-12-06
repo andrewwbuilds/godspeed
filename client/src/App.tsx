@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WorldRenderer } from './render/WorldRenderer';
 import type { Session } from './session';
+import { startSession } from './session';
+import type { WorldSession } from './state/store';
 import { useUi, type Screen } from './state/store';
 import { AppContext } from './ui/context';
+import { ConnectScreen } from './ui/ConnectScreen';
 import { DataLabelBanner } from './ui/DataLabelBanner';
-import { EmptyScreen } from './ui/EmptyScreen';
 import { EventFeed } from './ui/EventFeed';
 import { Hud } from './ui/Hud';
 import { Inspector } from './ui/Inspector';
@@ -12,15 +14,28 @@ import { NavRail, SCREENS } from './ui/NavRail';
 import { OverlayPanel } from './ui/OverlayPanel';
 import { Timeline } from './ui/Timeline';
 import { WorldView } from './ui/WorldView';
+import { DashboardScreen } from './ui/screens/DashboardScreen';
+import { GenealogyScreen } from './ui/screens/GenealogyScreen';
+import { CommunicationScreen } from './ui/screens/CommunicationScreen';
+import { TechnologyScreen } from './ui/screens/TechnologyScreen';
+import { TimelineScreen } from './ui/screens/TimelineScreen';
+import { LabScreen } from './ui/screens/LabScreen';
 import { installDebugHandle } from './debug';
+
+export interface InitialSession {
+  session: Session;
+  world: WorldSession | null;
+  kind: 'synthetic' | 'server';
+}
 
 function screenFromHash(): Screen {
   const h = window.location.hash.replace('#', '');
   return (SCREENS.find((s) => s.id === h)?.id ?? 'world') as Screen;
 }
 
-function useKeyboard(session: Session, renderer: { current: WorldRenderer | null }): void {
+function useKeyboard(session: Session | null, renderer: { current: WorldRenderer | null }): void {
   useEffect(() => {
+    if (!session) return;
     const onKey = (e: KeyboardEvent): void => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
@@ -86,18 +101,85 @@ function useKeyboard(session: Session, renderer: { current: WorldRenderer | null
   }, [session, renderer]);
 }
 
-export function App({ session }: { session: Session }) {
+function ControlError() {
+  const error = useUi((s) => s.controlError);
+  if (!error) return null;
+  return (
+    <div className="control-error" role="alert" data-testid="control-error">
+      <span>{error}</span>
+      <button type="button" className="btn btn-small" onClick={() => useUi.getState().set({ controlError: null })}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
+export function App({ initial }: { initial: InitialSession | null }) {
   const renderer = useRef<WorldRenderer | null>(null);
   const screen = useUi((s) => s.screen);
-  const ctx = useMemo(() => ({ session, renderer }), [session]);
+  const [active, setActive] = useState<InitialSession | null>(initial);
+  const session = active?.session ?? null;
+  const ctx = useMemo(() => ({ session: session as Session, renderer, disconnect: () => disconnectRef.current?.() }), [session]);
+  const disconnectRef = useRef<(() => void) | null>(null);
   useKeyboard(session, renderer);
+
+  const goTo = (s: Screen): void => {
+    useUi.getState().set({ screen: s });
+    window.location.hash = s === 'world' ? '' : s;
+  };
+
   useEffect(() => {
     useUi.getState().set({ screen: screenFromHash() });
     const onHash = (): void => useUi.getState().set({ screen: screenFromHash() });
     window.addEventListener('hashchange', onHash);
-    installDebugHandle(session, renderer);
     return () => window.removeEventListener('hashchange', onHash);
-  }, [session]);
+  }, []);
+
+  useEffect(() => {
+    if (initial) {
+      initial.session && installDebugHandle(initial.session, renderer);
+      useUi.getState().set({
+        sessionKind: initial.kind,
+        world: initial.world,
+      });
+    }
+  }, [initial]);
+
+  const begin = (config: Parameters<typeof startSession>[0], world: WorldSession | null, kind: 'synthetic' | 'server'): void => {
+    if (active) active.session.stop();
+    const s = startSession(config);
+    setActive({ session: s, world, kind });
+    useUi.getState().set({ sessionKind: kind, world, controlError: null, dataVersion: 0 });
+    installDebugHandle(s, renderer);
+    goTo('world');
+  };
+
+  const disconnect = (): void => {
+    if (active) active.session.stop();
+    setActive(null);
+    useUi.getState().set({ sessionKind: 'none', world: null, status: null, connection: { state: 'idle', attempts: 0, lastSeq: null, detail: '' } });
+    goTo('world');
+  };
+
+  disconnectRef.current = disconnect;
+
+  if (!active) {
+    return (
+      <div className="app connect-app">
+        <ConnectScreen
+          onSynthetic={() =>
+            begin(
+              { source: 'synthetic', url: '', worldId: null, seed: 7, map: 128, agents: 600, speed: 1, paused: false, lod: 'auto' },
+              null,
+              'synthetic',
+            )
+          }
+          onServerWorld={(config, world) => begin(config, world, 'server')}
+        />
+      </div>
+    );
+  }
+
   return (
     <AppContext.Provider value={ctx}>
       <div className="app">
@@ -111,10 +193,22 @@ export function App({ session }: { session: Session }) {
             <EventFeed />
             <Inspector />
             <Timeline />
+            <ControlError />
           </main>
         ) : (
-          <EmptyScreen screen={screen} />
+          <div className="screen-host" data-testid={`screen-${screen}`}>
+            {screen === 'dashboard' && <DashboardScreen />}
+            {screen === 'genealogy' && <GenealogyScreen />}
+            {screen === 'communication' && <CommunicationScreen />}
+            {screen === 'technology' && <TechnologyScreen />}
+            {screen === 'timeline' && <TimelineScreen />}
+            {screen === 'lab' && <LabScreen />}
+            <ControlError />
+          </div>
         )}
+        <button type="button" className="disconnect" data-testid="disconnect" onClick={disconnect} title="Close this session and return to the connection screen">
+          ⏻ end session
+        </button>
       </div>
     </AppContext.Provider>
   );

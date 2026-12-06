@@ -4,6 +4,7 @@ import { useUi } from '../state/store';
 export function DataLabelBanner() {
   const status = useUi((s) => s.status);
   const connection = useUi((s) => s.connection);
+  const world = useUi((s) => s.world);
   if (!status) {
     return (
       <div className="provenance provenance-unknown" role="status" data-testid="data-label">
@@ -15,7 +16,9 @@ export function DataLabelBanner() {
     return (
       <div className="provenance provenance-synthetic" role="status" data-testid="data-label" title="Generated fixture data. Nothing shown is an experimental result.">
         <span className="provenance-tag">SYNTHETIC / MOCK SESSION</span>
-        <span className="provenance-note">fixture data · not results</span>
+        <span className="provenance-note">
+          {world ? `${world.adapter} · ${world.branchId.slice(0, 10)} · seed ${world.seed}` : 'fixture data'} · not results
+        </span>
       </div>
     );
   }

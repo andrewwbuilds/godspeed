@@ -79,7 +79,7 @@ try {
   for (const sc of scenarios) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const t0 = Date.now();
-    await page.goto(`${base}/?agents=${sc.agents}&map=${sc.map}&seed=${seed}&lod=${lod}`);
+    await page.goto(`${base}/?source=synthetic&agents=${sc.agents}&map=${sc.map}&seed=${seed}&lod=${lod}`);
     await page.waitForFunction(() => window.__godseed?.ready() === true, null, { timeout: 120000 });
     const loadMs = Date.now() - t0;
     const renderer = await page.evaluate(() => {

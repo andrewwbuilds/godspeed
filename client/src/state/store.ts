@@ -30,8 +30,29 @@ export interface RenderStats {
   zoom: number;
 }
 
+export interface WorldSession {
+  id: number;
+  adapter: string;
+  simVersion: string | null;
+  mock: boolean;
+  dataLabel: string;
+  branchId: string;
+  seed: number;
+  policy: string;
+  policyMode: string;
+  name: string | null;
+  configHash: string;
+}
+
+export type SessionKind = 'none' | 'synthetic' | 'server';
+
 export interface UiState {
   screen: Screen;
+  sessionKind: SessionKind;
+  /** Server world metadata (null for the local synthetic fixture or before connecting). */
+  world: WorldSession | null;
+  /** Last control/lifecycle rejection, shown until dismissed. */
+  controlError: string | null;
   status: SessionStatus | null;
   connection: ConnectionInfo;
   tick: number;
@@ -53,6 +74,9 @@ export interface UiState {
 
 export const useUi = create<UiState>((set) => ({
   screen: 'world',
+  sessionKind: 'none',
+  world: null,
+  controlError: null,
   status: null,
   connection: { state: 'idle', attempts: 0, lastSeq: null, detail: '' },
   tick: 0,

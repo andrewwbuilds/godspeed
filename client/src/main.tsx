@@ -6,18 +6,38 @@ import '@fontsource/ibm-plex-sans-condensed/400.css';
 import '@fontsource/ibm-plex-sans-condensed/500.css';
 import '@fontsource/ibm-plex-sans-condensed/600.css';
 import './styles.css';
-import { App } from './App';
-import { parseConfig, startSession } from './session';
+import { App, type InitialSession } from './App';
+import { createApi } from './api/api';
+import { toWorldSession } from './api/worldSession';
+import { parseConfig, startSession, wantsImmediateSession } from './session';
 import { useUi } from './state/store';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
-const config = parseConfig(window.location.search);
+
+const search = window.location.search;
+const config = parseConfig(search);
 if (config.lod !== 'auto') useUi.getState().set({ lodMode: config.lod });
-const session = startSession(config);
-window.addEventListener('pagehide', () => session.stop());
+
+let initial: InitialSession | null = null;
+if (wantsImmediateSession(search)) {
+  const session = startSession(config);
+  const kind = config.source === 'ws' ? 'server' : 'synthetic';
+  initial = { session, world: null, kind };
+  useUi.getState().set({ sessionKind: kind });
+  if (kind === 'server' && config.worldId !== null) {
+    const worldId = config.worldId;
+    void createApi()
+      .getWorld(worldId)
+      .then((w) => useUi.getState().set({ world: toWorldSession(w) }))
+      .catch(() => {
+        /* provenance strip falls back to the stream status; the world list reports errors */
+      });
+  }
+}
+
 createRoot(root).render(
   <StrictMode>
-    <App session={session} />
+    <App initial={initial} />
   </StrictMode>,
 );

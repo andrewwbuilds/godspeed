@@ -124,10 +124,29 @@ export class WebSocketSource implements DataSource {
       headers: { 'content-type': 'application/json' },
       ...(req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
     })
-      .then((r) => {
-        if (!r.ok) this.setState(this.state, `control ${req.path} rejected (${r.status})`);
+      .then(async (r) => {
+        if (r.ok) {
+          this.lastError = '';
+          this.handlers?.onControlError?.('');
+          return;
+        }
+        let detail = '';
+        try {
+          const body = (await r.json()) as { error?: { message?: string; code?: string } } | { detail?: unknown };
+          const e = (body as { error?: { message?: string } }).error;
+          detail = e?.message ?? '';
+        } catch {
+          detail = '';
+        }
+        const msg = `${detail || req.path} (HTTP ${r.status})`;
+        this.lastError = msg;
+        this.handlers?.onControlError?.(msg);
       })
-      .catch(() => this.setState(this.state, `control ${req.path} failed`));
+      .catch(() => {
+        const msg = `control ${req.path} failed: the server did not answer`;
+        this.lastError = msg;
+        this.handlers?.onControlError?.(msg);
+      });
   }
 
   get info(): ConnectionInfo {
