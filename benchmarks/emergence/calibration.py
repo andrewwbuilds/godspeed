@@ -90,9 +90,10 @@ def to_markdown(meta, rows, sweep):
         f"- command: `{meta['command']}`",
         f"- date: {meta['date']}, machine: {meta['machine']}",
         f"- alpha = {meta['alpha']}; each row = independent fixtures"
-        " (seeds seed0..seed0+n-1); a fixture has 4 independent worlds unless stated; 95% Clopper-Pearson CIs.",
-        "- All data are SYNTHETIC fixtures with planted ground truth or matched nulls. These numbers"
-        " describe the detectors, not any simulation.",
+        " (seeds seed0..seed0+n-1); a fixture has 4 independent worlds unless stated;"
+        " 95% Clopper-Pearson CIs.",
+        "- All data are SYNTHETIC fixtures with planted ground truth or matched nulls."
+        " These numbers describe the detectors, not any simulation.",
         "",
         "| case | variant | metric | n | detected | rate | 95% CI | seed0 |",
         "|---|---|---|---|---|---|---|---|",
@@ -100,7 +101,8 @@ def to_markdown(meta, rows, sweep):
     for r in rows:
         lines.append(
             f"| {r['case']} | {r['variant']} | {r['metric']} | {r['n_fixtures']} |"
-            f" {r['detected']} | {r['rate']:.3f} | [{r['ci95_low']:.3f}, {r['ci95_high']:.3f}] | {r['seed0']} |"
+            f" {r['detected']} | {r['rate']:.3f} |"
+            f" [{r['ci95_low']:.3f}, {r['ci95_high']:.3f}] | {r['seed0']} |"
         )
     if sweep:
         lines += [
