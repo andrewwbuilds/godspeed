@@ -29,7 +29,6 @@ RewardStructure = Literal["independent", "team", "kin"]
 CELLS: tuple[str, ...] = ("none", "scaffold")
 SCAFFOLD_LABEL = "SCAFFOLDING (INDUCTIVE BIAS)"
 
-
 @dataclasses.dataclass(frozen=True)
 class RewardConfig:
     kind: Literal["survival", "alive_only", "potential_shaped", "homeostatic"] = "survival"
