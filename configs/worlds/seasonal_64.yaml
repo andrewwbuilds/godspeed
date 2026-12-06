@@ -1,0 +1,9 @@
+# Strong seasons; growth peaks travel east-west across the map.
+height: 64
+width: 64
+max_agents: 128
+initial_agents: 32
+resource_mode: seasonal
+seasonal_growth_amplitude: 0.9
+seasonal_amplitude: 12.0
+year_length: 1000

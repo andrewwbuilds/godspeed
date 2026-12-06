@@ -1,0 +1,120 @@
+{
+  "meta": {
+    "kind": "measured",
+    "backend": "cpu",
+    "devices": [
+      "cpu:0"
+    ],
+    "jax_version": "0.12.1",
+    "python": "3.13.18",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "policy": "random_policy fixture (in-scan)"
+  },
+  "results": [
+    {
+      "world": "32x32",
+      "max_agents": 64,
+      "worlds": 1,
+      "steps": 100,
+      "compile_s": 7.394,
+      "steady_s": 0.0615,
+      "world_ticks_per_s": 1627.3,
+      "mean_living_agents": 20.0,
+      "agent_transitions_per_s": 32616.4,
+      "slot_transitions_per_s": 104146.9,
+      "state_bytes_per_world": 80056
+    },
+    {
+      "world": "64x64",
+      "max_agents": 64,
+      "worlds": 1,
+      "steps": 100,
+      "compile_s": 7.131,
+      "steady_s": 0.1054,
+      "world_ticks_per_s": 948.5,
+      "mean_living_agents": 24.7,
+      "agent_transitions_per_s": 23468.9,
+      "slot_transitions_per_s": 60703.6,
+      "state_bytes_per_world": 288952
+    },
+    {
+      "world": "128x128",
+      "max_agents": 64,
+      "worlds": 1,
+      "steps": 100,
+      "compile_s": 7.075,
+      "steady_s": 0.1712,
+      "world_ticks_per_s": 584.0,
+      "mean_living_agents": 23.1,
+      "agent_transitions_per_s": 13475.2,
+      "slot_transitions_per_s": 37377.1,
+      "state_bytes_per_world": 1124536
+    },
+    {
+      "world": "128x128",
+      "max_agents": 256,
+      "worlds": 1,
+      "steps": 100,
+      "compile_s": 7.208,
+      "steady_s": 0.2856,
+      "world_ticks_per_s": 350.2,
+      "mean_living_agents": 88.5,
+      "agent_transitions_per_s": 31003.3,
+      "slot_transitions_per_s": 89641.5,
+      "state_bytes_per_world": 1153528
+    },
+    {
+      "world": "256x256",
+      "max_agents": 256,
+      "worlds": 1,
+      "steps": 100,
+      "compile_s": 7.736,
+      "steady_s": 0.4446,
+      "world_ticks_per_s": 224.9,
+      "mean_living_agents": 90.6,
+      "agent_transitions_per_s": 20386.9,
+      "slot_transitions_per_s": 57584.2,
+      "state_bytes_per_world": 4495864
+    },
+    {
+      "world": "64x64",
+      "max_agents": 64,
+      "worlds": 8,
+      "steps": 100,
+      "compile_s": 9.081,
+      "steady_s": 0.3978,
+      "world_ticks_per_s": 2010.8,
+      "mean_living_agents": 21.7,
+      "agent_transitions_per_s": 43636.6,
+      "slot_transitions_per_s": 128693.0,
+      "state_bytes_per_world": 288952
+    },
+    {
+      "world": "64x64",
+      "max_agents": 64,
+      "worlds": 32,
+      "steps": 100,
+      "compile_s": 9.158,
+      "steady_s": 1.1696,
+      "world_ticks_per_s": 2735.9,
+      "mean_living_agents": 22.3,
+      "agent_transitions_per_s": 61129.7,
+      "slot_transitions_per_s": 175096.0,
+      "state_bytes_per_world": 288952
+    },
+    {
+      "world": "128x128",
+      "max_agents": 256,
+      "worlds": 8,
+      "steps": 100,
+      "compile_s": 8.575,
+      "steady_s": 1.3469,
+      "world_ticks_per_s": 594.0,
+      "mean_living_agents": 90.3,
+      "agent_transitions_per_s": 53646.9,
+      "slot_transitions_per_s": 152054.3,
+      "state_bytes_per_world": 1153528
+    }
+  ]
+}
