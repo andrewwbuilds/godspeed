@@ -48,11 +48,20 @@ engine set offspring traits and genome references after a `BirthEvent`.
 
 ## Relation to CONTRACT_V0
 
-| Topic | Engine (native) | CONTRACT_V0 | Plan |
-| --- | --- | --- | --- |
-| Action types | 15 primitives (spec section 7) | 8: NOOP, MOVE, CONSUME, PICKUP, DROP, GIVE, ATTACK, MANIPULATE | Map V0 to native in an adapter. MANIPULATE+parameter covers PUSH/ATTACH/DETACH/MODIFY. REPRODUCE, REST, WRITE and READ have no V0 equivalent and need a contract amendment. ATTACK has no physics yet. |
-| Directions | 5, relative to orientation | 9 absolute compass directions | The adapter converts absolute to relative. Diagonal moves are masked until the engine supports them. |
-| Targets | Index into nearby agents (TRANSFER only) | Index into agents + objects, NO_TARGET = Ka + Ko | The adapter maps object targets to the tile direction they occupy. |
-| No-message sentinel | 16 | 16 | Same. |
-| Step info | `Transition` (died/born split) | `StepInfo` (occupant / transition split) | The adapter derives StepInfo from Transition. |
+The simulation adopts **CONTRACT_V0** (Engineer 2's `contracts/`, schema 0.1.0)
+at its boundary through `simulation/contract_v0.py`. The physics keeps its
+native primitives, and the adapter translates both ways. Observations,
+masks, actions and `StepInfo` produced through the adapter pass
+`contracts.check_observation`, `check_action` (with masks) and
+`check_step_info` (see `tests/simulation/test_contract_v0.py`).
 
+| Topic | Engine (native) | CONTRACT_V0 | Adapter |
+| --- | --- | --- | --- |
+| Frame | Egocentric, rotated by orientation | North-up, absolute | Orientation pinned to NORTH, so native FORWARD/RIGHT/BACK/LEFT = N/E/S/W |
+| Directions | 5 relative | 9 absolute | Diagonals are always masked |
+| Action types | 15 primitives | 8 types | Mapping documented in the module docstring. MANIPULATE+parameter covers PUSH, ATTACH, DETACH, MODIFY. ATTACK is masked (no physics yet). |
+| Missing in V0 | REST, REPRODUCE, WRITE, READ | (none) | Used automatically if the contract defines them (proposed amendment). Until then, reproduction is not reachable through V0. |
+| Targets | Nearby agents index (TRANSFER) | Agents + objects, NO_TARGET = Ka + Ko | Object targets are resolved to the orthogonally adjacent tile they occupy |
+| Sizes | `WorldConfig` | `ContractConfig` | `contract_config(cfg)`: V0 defaults except grid_channels = 23, bio_dim = 12, num_parameters = 8 |
+| Step info | `Transition` | `StepInfo` | Derived. `born` at reset is True for all, and never co-occurs with `terminated` afterwards |
+| Events | Fixed buffers | Parquet rows | `events_to_v0_records`, `births_to_v0_records`, `snapshot_to_v0_record`, `intervention_from_v0` |

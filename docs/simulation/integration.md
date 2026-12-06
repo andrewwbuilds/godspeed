@@ -17,7 +17,22 @@ python -m simulation.run --config configs/worlds/small_32.yaml --ticks 500 --pol
 python benchmarks/simulation/bench_step.py --quick
 ```
 
-## For Engineer 2 (learning engine)
+## Through CONTRACT_V0 (recommended for Engineers 2 and 3)
+
+```python
+from simulation import contract_v0 as v0
+cfg = v0.world_config(height=64, width=64)     # engine sizes matching V0 defaults
+ccfg = v0.contract_config(cfg)                 # the matching contracts.ContractConfig
+state, obs, info = v0.reset(cfg, key)          # contracts.Observation, contracts.StepInfo
+state, obs, info, events, births = v0.step(cfg, state, action, key)   # contracts.AgentAction
+states, obs, info = v0.batch_reset(cfg, keys)  # [W, A, ...]
+```
+
+The channel, feature and parameter meanings are documented in the
+`simulation/contract_v0.py` docstring. Host-side converters produce rows for
+`contracts.schemas`.
+
+## For Engineer 2 (native API)
 
 ```python
 import jax

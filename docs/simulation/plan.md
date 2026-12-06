@@ -6,7 +6,7 @@ stacked in order.
 | Phase | Scope | Status | Acceptance criteria |
 | --- | --- | --- | --- |
 | 1 | Engine-native interface (`simulation/spec.py`, `simulation/types.py`) | done | Constants and PyTree types import without JAX. Sentinels are disjoint from valid ranges. |
-| 1b | CONTRACT_V0 alignment: adapter in `simulation/` plus a proposed contract amendment for missing primitives | planned (awaiting decision) | Engineer 2's mock-env tests pass against the real engine through the adapter. The amendment is reviewed by Engineers 2 and 3. |
+| 1b | CONTRACT_V0 alignment: adapter in `simulation/` plus a proposed contract amendment for missing primitives | adapter done; amendment proposed | Engineer 2's mock-env tests pass against the real engine through the adapter. The amendment is reviewed by Engineers 2 and 3. |
 | 1-2 | Deterministic grid world: generation, ecology, movement, observations, biology | done | Same seed gives identical worlds and trajectories. 32-256 maps generate. Observations match `observation_spec`. Leakage tests pass. |
 | 3 | Reproduction, death, events, persistence | done | Slot never reused in the death tick. Births never create energy. Checkpoint restore continues bit for bit. Events export to JSON. |
 | 4 | Materials, objects, joints, pushing, rafts, tools, shelter | done (first version) | Mineral mass conserved over 300 random ticks. Unique-object contention has a single winner. Attached groups move rigidly only when force exceeds friction. |
