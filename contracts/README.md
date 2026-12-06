@@ -10,10 +10,11 @@ Code: `config.py` (sizes, enums, sentinels), `types.py` (flax.struct pytrees), `
 
 ```python
 import contracts as c
-cfg = c.ContractConfig()                 # all sizes; defaults = CONTRACT_V0
-obs = c.zeros_observation((W, A), cfg)   # valid empty observation
-c.check_observation(obs, cfg)            # raises c.ContractError; returns batch shape
-ok = c.action_is_valid(action, obs.action_mask)   # jit-safe bool [W, A]
+
+cfg = c.ContractConfig()  # all sizes; defaults = CONTRACT_V0
+obs = c.zeros_observation((W, A), cfg)  # valid empty observation
+c.check_observation(obs, cfg)  # raises c.ContractError; returns batch shape
+ok = c.action_is_valid(action, obs.action_mask)  # jit-safe bool [W, A]
 ```
 
 ## Conventions
