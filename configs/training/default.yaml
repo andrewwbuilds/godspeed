@@ -1,0 +1,31 @@
+# Default recurrent IPPO configuration (brief §7 defaults; hypotheses to sweep).
+# Load with learning.config.TrainConfig.from_yaml(path); omitted keys take code defaults.
+agent:
+  hidden_size: 128
+  recurrent: true
+  entity_encoder: attention
+  critic: decentralized
+ppo:
+  num_worlds: 16
+  num_slots: 8
+  rollout_len: 128
+  seq_len: 32
+  num_epochs: 4
+  num_minibatches: 4
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_eps: 0.2
+  vf_coef: 0.5
+  ent_coef: 0.01
+  max_grad_norm: 0.5
+  lr: 3.0e-4
+  lr_schedule: constant
+  sharing: shared
+  num_policies: 1
+  comm_ablation: none
+reward:
+  kind: survival
+  survival_utility: 0.01
+  energy_scale: 1.0
+  energy_clip: 0.1
+  death_penalty: 1.0
