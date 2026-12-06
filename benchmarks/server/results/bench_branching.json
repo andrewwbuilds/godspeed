@@ -1,0 +1,1492 @@
+{
+ "benchmark": "bench_branching",
+ "data_label": "SYNTHETIC",
+ "mock": true,
+ "data_note": "All numbers come from the server's NumPy fixture world (adapter=fixture), which is SYNTHETIC orchestration test data, not the GODSEED simulation.",
+ "measured": true,
+ "quick": false,
+ "seed": 0,
+ "command": "python benchmarks/server/bench_branching.py",
+ "git_sha": "2defb838de53eb7d83af2f3cb549c9e0f349e77d",
+ "started_utc": "2026-12-06T00:49:47.988889+00:00",
+ "wall_seconds": 8.63,
+ "machine": {
+  "cpu_count": 4,
+  "cpu_affinity": 4,
+  "cpu_model": "AMD EPYC",
+  "mem_total_gb": 15.64,
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "python": "3.11.17",
+  "python_impl": "CPython",
+  "gpu": null,
+  "packages": {
+   "numpy": "2.4.6",
+   "orjson": "3.13.0",
+   "msgpack": "1.2.4",
+   "fastapi": "0.165.2",
+   "uvicorn": "0.55.0",
+   "websockets": "17.4",
+   "httpx": "0.29.0",
+   "pyarrow": "26.0.1",
+   "duckdb": "2.0.1",
+   "pydantic": "2.14.4",
+   "starlette": "1.10.0"
+  }
+ },
+ "config": {
+  "maps": [
+   64,
+   128,
+   256
+  ],
+  "populations": [
+   64,
+   256,
+   1024
+  ],
+  "warmup_ticks": 100,
+  "repeats": 7,
+  "ticks_between_repeats": 5,
+  "adapter": "fixture",
+  "policy": "random",
+  "world_state": "paused",
+  "server": "uvicorn.Server in a background thread of the benchmark process",
+  "ws_impl": "auto",
+  "http_impl": "auto",
+  "loop": "auto",
+  "ws_per_message_deflate": true,
+  "host": "127.0.0.1"
+ },
+ "notes": [
+  "Latencies are client-observed wall times of the HTTP calls (httpx -> uvicorn on 127.0.0.1), median over repeats.",
+  "size_bytes_on_disk includes manifest.json; size_bytes_manifest is what the API reports.",
+  "Fork time includes creating the child world session and restoring it; the child is deleted afterwards (delete_fork_ms)."
+ ],
+ "summary": [
+  {
+   "map": 64,
+   "population_config": 64,
+   "population_end": 128,
+   "repeats": 7,
+   "checkpoint_ms_median": 5.645961000027455,
+   "restore_ms_median": 6.54499600022973,
+   "fork_ms_median": 6.185167000239744,
+   "size_bytes_on_disk_median": 50481,
+   "size_bytes_manifest_median": 47998,
+   "delete_fork_ms_median": 2.849779999905877,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 64,
+   "population_config": 256,
+   "population_end": 512,
+   "repeats": 7,
+   "checkpoint_ms_median": 7.192661000317457,
+   "restore_ms_median": 8.441962000233616,
+   "fork_ms_median": 8.87005999993562,
+   "size_bytes_on_disk_median": 70071,
+   "size_bytes_manifest_median": 67584,
+   "delete_fork_ms_median": 4.040101000100549,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 64,
+   "population_config": 1024,
+   "population_end": 2048,
+   "repeats": 7,
+   "checkpoint_ms_median": 6.69785399986722,
+   "restore_ms_median": 7.911665999927209,
+   "fork_ms_median": 8.10393399979148,
+   "size_bytes_on_disk_median": 148418,
+   "size_bytes_manifest_median": 145923,
+   "delete_fork_ms_median": 3.649885000413633,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 128,
+   "population_config": 64,
+   "population_end": 128,
+   "repeats": 7,
+   "checkpoint_ms_median": 6.263398000101006,
+   "restore_ms_median": 6.970622000153526,
+   "fork_ms_median": 5.852750000030937,
+   "size_bytes_on_disk_median": 161087,
+   "size_bytes_manifest_median": 158593,
+   "delete_fork_ms_median": 3.1316790000346373,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 128,
+   "population_config": 256,
+   "population_end": 512,
+   "repeats": 7,
+   "checkpoint_ms_median": 7.295991000319191,
+   "restore_ms_median": 8.49176300016552,
+   "fork_ms_median": 6.443955000122514,
+   "size_bytes_on_disk_median": 180676,
+   "size_bytes_manifest_median": 178180,
+   "delete_fork_ms_median": 3.254527000080998,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 128,
+   "population_config": 1024,
+   "population_end": 2048,
+   "repeats": 7,
+   "checkpoint_ms_median": 7.590899000206264,
+   "restore_ms_median": 7.80781699995714,
+   "fork_ms_median": 6.307946000106313,
+   "size_bytes_on_disk_median": 259016,
+   "size_bytes_manifest_median": 256520,
+   "delete_fork_ms_median": 3.118028999779199,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 256,
+   "population_config": 64,
+   "population_end": 128,
+   "repeats": 7,
+   "checkpoint_ms_median": 7.8930069998932595,
+   "restore_ms_median": 8.765690000018367,
+   "fork_ms_median": 6.557895000241842,
+   "size_bytes_on_disk_median": 603456,
+   "size_bytes_manifest_median": 600961,
+   "delete_fork_ms_median": 3.4322350002184976,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 256,
+   "population_config": 256,
+   "population_end": 512,
+   "repeats": 7,
+   "checkpoint_ms_median": 7.634847000190348,
+   "restore_ms_median": 8.260862000042835,
+   "fork_ms_median": 7.581459999983053,
+   "size_bytes_on_disk_median": 623044,
+   "size_bytes_manifest_median": 620548,
+   "delete_fork_ms_median": 2.914819000125135,
+   "restore_matches": true,
+   "fork_matches": true
+  },
+  {
+   "map": 256,
+   "population_config": 1024,
+   "population_end": 2048,
+   "repeats": 7,
+   "checkpoint_ms_median": 8.693611000126111,
+   "restore_ms_median": 9.631753999656212,
+   "fork_ms_median": 10.504167999897618,
+   "size_bytes_on_disk_median": 701385,
+   "size_bytes_manifest_median": 698888,
+   "delete_fork_ms_median": 4.125562000353966,
+   "restore_matches": true,
+   "fork_matches": true
+  }
+ ],
+ "raw": [
+  {
+   "map": 64,
+   "population_config": 64,
+   "population_end": 128,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 8.252892999735195,
+     "restore_ms": 9.266027000194299,
+     "fork_ms": 6.185167000239744,
+     "delete_fork_ms": 2.849779999905877,
+     "size_bytes_manifest": 47995,
+     "size_bytes_on_disk": 50221,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 4.908667000108835,
+     "restore_ms": 6.103529000029084,
+     "fork_ms": 8.754179999868938,
+     "delete_fork_ms": 3.2612980003250414,
+     "size_bytes_manifest": 47997,
+     "size_bytes_on_disk": 50310,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 5.398114999934478,
+     "restore_ms": 6.388266000158183,
+     "fork_ms": 8.785949000412074,
+     "delete_fork_ms": 3.588735999983328,
+     "size_bytes_manifest": 47998,
+     "size_bytes_on_disk": 50398,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 6.4469859999007895,
+     "restore_ms": 7.170631000008143,
+     "fork_ms": 7.673168000110309,
+     "delete_fork_ms": 2.741590999903565,
+     "size_bytes_manifest": 47996,
+     "size_bytes_on_disk": 50481,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 5.645961000027455,
+     "restore_ms": 6.54499600022973,
+     "fork_ms": 5.342813999959617,
+     "delete_fork_ms": 2.552051999828109,
+     "size_bytes_manifest": 47999,
+     "size_bytes_on_disk": 50571,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 4.300901000078738,
+     "restore_ms": 5.20547499991153,
+     "fork_ms": 5.357173999982479,
+     "delete_fork_ms": 2.6068919996760087,
+     "size_bytes_manifest": 47998,
+     "size_bytes_on_disk": 50656,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 8.005845000297995,
+     "restore_ms": 10.979863999637018,
+     "fork_ms": 5.5532829996991495,
+     "delete_fork_ms": 3.4045069996864186,
+     "size_bytes_manifest": 47998,
+     "size_bytes_on_disk": 50741,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 5.645961000027455,
+    "restore_ms": 6.54499600022973,
+    "fork_ms": 6.185167000239744,
+    "size_bytes_on_disk": 50481,
+    "size_bytes_manifest": 47998,
+    "delete_fork_ms": 2.849779999905877
+   },
+   "min": {
+    "checkpoint_ms": 4.300901000078738,
+    "restore_ms": 5.20547499991153,
+    "fork_ms": 5.342813999959617
+   },
+   "max": {
+    "checkpoint_ms": 8.252892999735195,
+    "restore_ms": 10.979863999637018,
+    "fork_ms": 8.785949000412074
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 64,
+   "population_config": 256,
+   "population_end": 512,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 10.094732000197837,
+     "restore_ms": 11.76205999990998,
+     "fork_ms": 8.87005999993562,
+     "delete_fork_ms": 3.724184000020614,
+     "size_bytes_manifest": 67582,
+     "size_bytes_on_disk": 69809,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 6.566216000010172,
+     "restore_ms": 10.466777000146976,
+     "fork_ms": 9.224328000073001,
+     "delete_fork_ms": 4.11989199983509,
+     "size_bytes_manifest": 67583,
+     "size_bytes_on_disk": 69898,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 7.309609999992972,
+     "restore_ms": 10.50317699991865,
+     "fork_ms": 10.36096899997574,
+     "delete_fork_ms": 3.885182999965764,
+     "size_bytes_manifest": 67584,
+     "size_bytes_on_disk": 69985,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 6.431095999687386,
+     "restore_ms": 6.862913999611919,
+     "fork_ms": 10.106661000008899,
+     "delete_fork_ms": 4.47570899996208,
+     "size_bytes_manifest": 67585,
+     "size_bytes_on_disk": 70071,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 7.192661000317457,
+     "restore_ms": 6.582014999821695,
+     "fork_ms": 5.477083000187122,
+     "delete_fork_ms": 3.894603999924584,
+     "size_bytes_manifest": 67584,
+     "size_bytes_on_disk": 70156,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 7.6077170001553895,
+     "restore_ms": 8.441962000233616,
+     "fork_ms": 6.217677000222466,
+     "delete_fork_ms": 4.715337999641633,
+     "size_bytes_manifest": 67584,
+     "size_bytes_on_disk": 70243,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 7.136360999993485,
+     "restore_ms": 6.738142999893171,
+     "fork_ms": 5.530472999907943,
+     "delete_fork_ms": 4.040101000100549,
+     "size_bytes_manifest": 67583,
+     "size_bytes_on_disk": 70327,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 7.192661000317457,
+    "restore_ms": 8.441962000233616,
+    "fork_ms": 8.87005999993562,
+    "size_bytes_on_disk": 70071,
+    "size_bytes_manifest": 67584,
+    "delete_fork_ms": 4.040101000100549
+   },
+   "min": {
+    "checkpoint_ms": 6.431095999687386,
+    "restore_ms": 6.582014999821695,
+    "fork_ms": 5.477083000187122
+   },
+   "max": {
+    "checkpoint_ms": 10.094732000197837,
+    "restore_ms": 11.76205999990998,
+    "fork_ms": 10.36096899997574
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 64,
+   "population_config": 1024,
+   "population_end": 2048,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 9.044438000273658,
+     "restore_ms": 12.128516999837302,
+     "fork_ms": 9.484533999966516,
+     "delete_fork_ms": 5.688801999895077,
+     "size_bytes_manifest": 145923,
+     "size_bytes_on_disk": 148155,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 7.147560000248632,
+     "restore_ms": 7.988125999872864,
+     "fork_ms": 12.299645999974018,
+     "delete_fork_ms": 4.068953000114561,
+     "size_bytes_manifest": 145922,
+     "size_bytes_on_disk": 148242,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 6.303587000275002,
+     "restore_ms": 6.45773599990207,
+     "fork_ms": 7.012382000084472,
+     "delete_fork_ms": 2.6511319997553073,
+     "size_bytes_manifest": 145924,
+     "size_bytes_on_disk": 148330,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 7.044532999771036,
+     "restore_ms": 10.949874999823805,
+     "fork_ms": 11.263442999734252,
+     "delete_fork_ms": 4.1124120002677955,
+     "size_bytes_manifest": 145924,
+     "size_bytes_on_disk": 148418,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 6.15213799983394,
+     "restore_ms": 6.964882999909605,
+     "fork_ms": 8.10393399979148,
+     "delete_fork_ms": 3.649885000413633,
+     "size_bytes_manifest": 145925,
+     "size_bytes_on_disk": 148506,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 6.69785399986722,
+     "restore_ms": 7.911665999927209,
+     "fork_ms": 7.764247000068281,
+     "delete_fork_ms": 3.335537000111799,
+     "size_bytes_manifest": 145923,
+     "size_bytes_on_disk": 148591,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 6.358116999763297,
+     "restore_ms": 6.527094999910332,
+     "fork_ms": 6.522235000375076,
+     "delete_fork_ms": 3.4984560002158105,
+     "size_bytes_manifest": 145923,
+     "size_bytes_on_disk": 148678,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 6.69785399986722,
+    "restore_ms": 7.911665999927209,
+    "fork_ms": 8.10393399979148,
+    "size_bytes_on_disk": 148418,
+    "size_bytes_manifest": 145923,
+    "delete_fork_ms": 3.649885000413633
+   },
+   "min": {
+    "checkpoint_ms": 6.15213799983394,
+    "restore_ms": 6.45773599990207,
+    "fork_ms": 6.522235000375076
+   },
+   "max": {
+    "checkpoint_ms": 9.044438000273658,
+    "restore_ms": 12.128516999837302,
+    "fork_ms": 12.299645999974018
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 128,
+   "population_config": 64,
+   "population_end": 128,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 8.80323999990651,
+     "restore_ms": 10.227409999970405,
+     "fork_ms": 6.9168630002423015,
+     "delete_fork_ms": 5.123086999901716,
+     "size_bytes_manifest": 158594,
+     "size_bytes_on_disk": 160826,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 6.322427000213793,
+     "restore_ms": 11.17249399976572,
+     "fork_ms": 8.451531999980944,
+     "delete_fork_ms": 3.8754930001232424,
+     "size_bytes_manifest": 158593,
+     "size_bytes_on_disk": 160913,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 6.027678999998898,
+     "restore_ms": 6.8938819999857515,
+     "fork_ms": 5.502113000147801,
+     "delete_fork_ms": 2.7368119999664486,
+     "size_bytes_manifest": 158594,
+     "size_bytes_on_disk": 161001,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 6.263398000101006,
+     "restore_ms": 7.1077520001381345,
+     "fork_ms": 5.756950999966648,
+     "delete_fork_ms": 2.8755799999089504,
+     "size_bytes_manifest": 158593,
+     "size_bytes_on_disk": 161087,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 7.049441000162915,
+     "restore_ms": 6.970622000153526,
+     "fork_ms": 6.7725640001299325,
+     "delete_fork_ms": 4.492189999837137,
+     "size_bytes_manifest": 158593,
+     "size_bytes_on_disk": 161174,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 5.6357210000896885,
+     "restore_ms": 5.77913000006447,
+     "fork_ms": 5.364663000364089,
+     "delete_fork_ms": 3.0692790001012327,
+     "size_bytes_manifest": 158595,
+     "size_bytes_on_disk": 161263,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 5.307433999860223,
+     "restore_ms": 5.9896589996242255,
+     "fork_ms": 5.852750000030937,
+     "delete_fork_ms": 3.1316790000346373,
+     "size_bytes_manifest": 158593,
+     "size_bytes_on_disk": 161346,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 6.263398000101006,
+    "restore_ms": 6.970622000153526,
+    "fork_ms": 5.852750000030937,
+    "size_bytes_on_disk": 161087,
+    "size_bytes_manifest": 158593,
+    "delete_fork_ms": 3.1316790000346373
+   },
+   "min": {
+    "checkpoint_ms": 5.307433999860223,
+    "restore_ms": 5.77913000006447,
+    "fork_ms": 5.364663000364089
+   },
+   "max": {
+    "checkpoint_ms": 8.80323999990651,
+    "restore_ms": 11.17249399976572,
+    "fork_ms": 8.451531999980944
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 128,
+   "population_config": 256,
+   "population_end": 512,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 9.884702999897854,
+     "restore_ms": 13.950964999821736,
+     "fork_ms": 6.377125999733835,
+     "delete_fork_ms": 3.1714000001556997,
+     "size_bytes_manifest": 178180,
+     "size_bytes_on_disk": 180413,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 7.374669999990147,
+     "restore_ms": 8.577821000017138,
+     "fork_ms": 10.628097999870079,
+     "delete_fork_ms": 4.218351999952574,
+     "size_bytes_manifest": 178180,
+     "size_bytes_on_disk": 180501,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 8.054075000018202,
+     "restore_ms": 11.081575000389421,
+     "fork_ms": 9.360646000004635,
+     "delete_fork_ms": 5.112944999837055,
+     "size_bytes_manifest": 178179,
+     "size_bytes_on_disk": 180587,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 5.403693000062049,
+     "restore_ms": 6.891583000196988,
+     "fork_ms": 6.252068999856419,
+     "delete_fork_ms": 3.254527000080998,
+     "size_bytes_manifest": 178181,
+     "size_bytes_on_disk": 180676,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 7.295991000319191,
+     "restore_ms": 8.49176300016552,
+     "fork_ms": 6.443955000122514,
+     "delete_fork_ms": 2.8452110000216635,
+     "size_bytes_manifest": 178180,
+     "size_bytes_on_disk": 180762,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 5.362222999792721,
+     "restore_ms": 5.6692309999561985,
+     "fork_ms": 7.914656000139075,
+     "delete_fork_ms": 3.246998000122403,
+     "size_bytes_manifest": 178180,
+     "size_bytes_on_disk": 180849,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 5.87595999968471,
+     "restore_ms": 7.934425999792438,
+     "fork_ms": 6.235486999685236,
+     "delete_fork_ms": 3.9380719999826397,
+     "size_bytes_manifest": 178180,
+     "size_bytes_on_disk": 180936,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 7.295991000319191,
+    "restore_ms": 8.49176300016552,
+    "fork_ms": 6.443955000122514,
+    "size_bytes_on_disk": 180676,
+    "size_bytes_manifest": 178180,
+    "delete_fork_ms": 3.254527000080998
+   },
+   "min": {
+    "checkpoint_ms": 5.362222999792721,
+    "restore_ms": 5.6692309999561985,
+    "fork_ms": 6.235486999685236
+   },
+   "max": {
+    "checkpoint_ms": 9.884702999897854,
+    "restore_ms": 13.950964999821736,
+    "fork_ms": 10.628097999870079
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 128,
+   "population_config": 1024,
+   "population_end": 2048,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 10.65484800028571,
+     "restore_ms": 13.80754399997386,
+     "fork_ms": 7.840427000246564,
+     "delete_fork_ms": 3.420176999952673,
+     "size_bytes_manifest": 256519,
+     "size_bytes_on_disk": 258753,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 10.273180000240245,
+     "restore_ms": 13.620727000215993,
+     "fork_ms": 8.451661999970383,
+     "delete_fork_ms": 3.118028999779199,
+     "size_bytes_manifest": 256521,
+     "size_bytes_on_disk": 258843,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 7.486639000035211,
+     "restore_ms": 6.813244000113627,
+     "fork_ms": 5.508431999714958,
+     "delete_fork_ms": 2.523411999845848,
+     "size_bytes_manifest": 256518,
+     "size_bytes_on_disk": 258927,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 7.590899000206264,
+     "restore_ms": 7.80781699995714,
+     "fork_ms": 5.695621000086248,
+     "delete_fork_ms": 2.5005630000123347,
+     "size_bytes_manifest": 256520,
+     "size_bytes_on_disk": 259016,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 6.867242999760492,
+     "restore_ms": 7.321929999761778,
+     "fork_ms": 6.0299389997453545,
+     "delete_fork_ms": 2.915738999945461,
+     "size_bytes_manifest": 256520,
+     "size_bytes_on_disk": 259103,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 6.832612999915,
+     "restore_ms": 7.424129999890283,
+     "fork_ms": 6.307946000106313,
+     "delete_fork_ms": 3.766674999951647,
+     "size_bytes_manifest": 256518,
+     "size_bytes_on_disk": 259188,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 8.573401999910857,
+     "restore_ms": 9.914462999859097,
+     "fork_ms": 8.890719000191893,
+     "delete_fork_ms": 3.5818660003315017,
+     "size_bytes_manifest": 256520,
+     "size_bytes_on_disk": 259277,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 7.590899000206264,
+    "restore_ms": 7.80781699995714,
+    "fork_ms": 6.307946000106313,
+    "size_bytes_on_disk": 259016,
+    "size_bytes_manifest": 256520,
+    "delete_fork_ms": 3.118028999779199
+   },
+   "min": {
+    "checkpoint_ms": 6.832612999915,
+    "restore_ms": 6.813244000113627,
+    "fork_ms": 5.508431999714958
+   },
+   "max": {
+    "checkpoint_ms": 10.65484800028571,
+    "restore_ms": 13.80754399997386,
+    "fork_ms": 8.890719000191893
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 256,
+   "population_config": 64,
+   "population_end": 128,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 8.746551000058389,
+     "restore_ms": 9.888101999877108,
+     "fork_ms": 7.47728799979086,
+     "delete_fork_ms": 4.301701000258618,
+     "size_bytes_manifest": 600961,
+     "size_bytes_on_disk": 603193,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 7.8930069998932595,
+     "restore_ms": 8.765690000018367,
+     "fork_ms": 6.018998999934411,
+     "delete_fork_ms": 3.4322350002184976,
+     "size_bytes_manifest": 600961,
+     "size_bytes_on_disk": 603280,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 7.210351000139781,
+     "restore_ms": 8.543332000044757,
+     "fork_ms": 5.755261000103928,
+     "delete_fork_ms": 3.671044999919104,
+     "size_bytes_manifest": 600963,
+     "size_bytes_on_disk": 603369,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 7.1843109999463195,
+     "restore_ms": 8.228123000208143,
+     "fork_ms": 6.557895000241842,
+     "delete_fork_ms": 3.0403089999708754,
+     "size_bytes_manifest": 600962,
+     "size_bytes_on_disk": 603456,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 6.804322999869328,
+     "restore_ms": 8.492793000186794,
+     "fork_ms": 5.955978999736544,
+     "delete_fork_ms": 3.39953599996079,
+     "size_bytes_manifest": 600961,
+     "size_bytes_on_disk": 603542,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 9.43093499972747,
+     "restore_ms": 13.84041499977684,
+     "fork_ms": 10.94484499981263,
+     "delete_fork_ms": 3.250728000239178,
+     "size_bytes_manifest": 600963,
+     "size_bytes_on_disk": 603630,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 11.269262000041635,
+     "restore_ms": 11.984297999788396,
+     "fork_ms": 10.222800000065035,
+     "delete_fork_ms": 5.246683999757806,
+     "size_bytes_manifest": 600960,
+     "size_bytes_on_disk": 603715,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 7.8930069998932595,
+    "restore_ms": 8.765690000018367,
+    "fork_ms": 6.557895000241842,
+    "size_bytes_on_disk": 603456,
+    "size_bytes_manifest": 600961,
+    "delete_fork_ms": 3.4322350002184976
+   },
+   "min": {
+    "checkpoint_ms": 6.804322999869328,
+    "restore_ms": 8.228123000208143,
+    "fork_ms": 5.755261000103928
+   },
+   "max": {
+    "checkpoint_ms": 11.269262000041635,
+    "restore_ms": 13.84041499977684,
+    "fork_ms": 10.94484499981263
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 256,
+   "population_config": 256,
+   "population_end": 512,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 10.242880000078003,
+     "restore_ms": 15.140166000037425,
+     "fork_ms": 6.397816000117018,
+     "delete_fork_ms": 4.102582000086841,
+     "size_bytes_manifest": 620548,
+     "size_bytes_on_disk": 622781,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 7.442458999776136,
+     "restore_ms": 8.260862000042835,
+     "fork_ms": 6.736063000062131,
+     "delete_fork_ms": 2.6588519999677374,
+     "size_bytes_manifest": 620549,
+     "size_bytes_on_disk": 622870,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 7.403319999866653,
+     "restore_ms": 8.146084000145493,
+     "fork_ms": 6.7194739999649755,
+     "delete_fork_ms": 2.6109309997082164,
+     "size_bytes_manifest": 620548,
+     "size_bytes_on_disk": 622956,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 7.634847000190348,
+     "restore_ms": 9.866563000286988,
+     "fork_ms": 12.744214000122156,
+     "delete_fork_ms": 3.4883570001511544,
+     "size_bytes_manifest": 620549,
+     "size_bytes_on_disk": 623044,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 7.6350570002432505,
+     "restore_ms": 7.999405000191473,
+     "fork_ms": 11.397023000426998,
+     "delete_fork_ms": 3.095788999871729,
+     "size_bytes_manifest": 620546,
+     "size_bytes_on_disk": 623128,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 7.416700999783643,
+     "restore_ms": 7.8695070001231215,
+     "fork_ms": 7.581459999983053,
+     "delete_fork_ms": 2.600241999971331,
+     "size_bytes_manifest": 620547,
+     "size_bytes_on_disk": 623216,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 12.982402000034199,
+     "restore_ms": 11.738369999875431,
+     "fork_ms": 8.488673000101699,
+     "delete_fork_ms": 2.914819000125135,
+     "size_bytes_manifest": 620548,
+     "size_bytes_on_disk": 623303,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 7.634847000190348,
+    "restore_ms": 8.260862000042835,
+    "fork_ms": 7.581459999983053,
+    "size_bytes_on_disk": 623044,
+    "size_bytes_manifest": 620548,
+    "delete_fork_ms": 2.914819000125135
+   },
+   "min": {
+    "checkpoint_ms": 7.403319999866653,
+    "restore_ms": 7.8695070001231215,
+    "fork_ms": 6.397816000117018
+   },
+   "max": {
+    "checkpoint_ms": 12.982402000034199,
+    "restore_ms": 15.140166000037425,
+    "fork_ms": 12.744214000122156
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  },
+  {
+   "map": 256,
+   "population_config": 1024,
+   "population_end": 2048,
+   "repeats": [
+    {
+     "repeat": 0,
+     "tick": 100,
+     "checkpoint_ms": 14.835777999905986,
+     "restore_ms": 17.64780899975449,
+     "fork_ms": 13.150559999758116,
+     "delete_fork_ms": 4.125562000353966,
+     "size_bytes_manifest": 698888,
+     "size_bytes_on_disk": 701122,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 1,
+     "tick": 105,
+     "checkpoint_ms": 8.693611000126111,
+     "restore_ms": 9.631753999656212,
+     "fork_ms": 8.280714000193257,
+     "delete_fork_ms": 4.4642989996646065,
+     "size_bytes_manifest": 698889,
+     "size_bytes_on_disk": 701211,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 2,
+     "tick": 110,
+     "checkpoint_ms": 9.241536999979871,
+     "restore_ms": 9.221359000093798,
+     "fork_ms": 6.995760999870981,
+     "delete_fork_ms": 4.25439099990399,
+     "size_bytes_manifest": 698889,
+     "size_bytes_on_disk": 701298,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 3,
+     "tick": 115,
+     "checkpoint_ms": 8.883679999598826,
+     "restore_ms": 10.44408799998564,
+     "fork_ms": 8.798039999874163,
+     "delete_fork_ms": 4.038272999878245,
+     "size_bytes_manifest": 698889,
+     "size_bytes_on_disk": 701385,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 4,
+     "tick": 120,
+     "checkpoint_ms": 8.227613000144629,
+     "restore_ms": 11.80144999989352,
+     "fork_ms": 14.60432000021683,
+     "delete_fork_ms": 4.643077999844536,
+     "size_bytes_manifest": 698886,
+     "size_bytes_on_disk": 701469,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 5,
+     "tick": 125,
+     "checkpoint_ms": 8.637691999865638,
+     "restore_ms": 8.202003999940644,
+     "fork_ms": 10.504167999897618,
+     "delete_fork_ms": 2.650859999903332,
+     "size_bytes_manifest": 698885,
+     "size_bytes_on_disk": 701555,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    },
+    {
+     "repeat": 6,
+     "tick": 130,
+     "checkpoint_ms": 7.463658999768086,
+     "restore_ms": 7.799067000178184,
+     "fork_ms": 12.803142000393564,
+     "delete_fork_ms": 3.714024999680987,
+     "size_bytes_manifest": 698888,
+     "size_bytes_on_disk": 701645,
+     "files": [
+      "orchestrator.json",
+      "policy/policy.json",
+      "simulation/meta.json",
+      "simulation/state.npz"
+     ]
+    }
+   ],
+   "median": {
+    "checkpoint_ms": 8.693611000126111,
+    "restore_ms": 9.631753999656212,
+    "fork_ms": 10.504167999897618,
+    "size_bytes_on_disk": 701385,
+    "size_bytes_manifest": 698888,
+    "delete_fork_ms": 4.125562000353966
+   },
+   "min": {
+    "checkpoint_ms": 7.463658999768086,
+    "restore_ms": 7.799067000178184,
+    "fork_ms": 6.995760999870981
+   },
+   "max": {
+    "checkpoint_ms": 14.835777999905986,
+    "restore_ms": 17.64780899975449,
+    "fork_ms": 14.60432000021683
+   },
+   "sanity": {
+    "restore_matches_checkpoint_keyframe": true,
+    "fork_matches_checkpoint_keyframe": true,
+    "restore_tick": 100,
+    "fork_tick": 100,
+    "checkpoint_tick": 100
+   }
+  }
+ ]
+}
