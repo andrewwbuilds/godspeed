@@ -1,7 +1,7 @@
 import { Terrain } from '../domain/biomes';
 import type { WorldStatic } from '../domain/types';
 import { valueNoise } from '../data/synthetic/noise';
-import { DENSITY_RAMP, biomeColor, rampColor } from './palette';
+import { AGENT_DENSITY_RAMP, DENSITY_RAMP, biomeColor, rampColor } from './palette';
 
 const PSEUDO_ELEVATION: Record<number, number> = {
   [Terrain.DEEP_WATER]: 0.25,
@@ -164,7 +164,7 @@ export function paintDensity(counts: Uint16Array, out: Uint8Array): Uint8Array {
       continue;
     }
     const t = Math.log1p(c) * norm;
-    const col = rampColor(DENSITY_RAMP, 0.25 + 0.75 * t);
+    const col = rampColor(AGENT_DENSITY_RAMP, 0.2 + 0.8 * t);
     out[o] = (col >> 16) & 255;
     out[o + 1] = (col >> 8) & 255;
     out[o + 2] = col & 255;

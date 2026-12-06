@@ -25,7 +25,7 @@ export const DEFAULT_LOD: LodThresholds = {
   detailMaxVisible: 5000,
   densityZoom: 4,
   densityMinVisible: 20_000,
-  densityHardVisible: 80_000,
+  densityHardVisible: 30_000,
   hysteresis: 0.12,
 };
 

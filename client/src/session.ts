@@ -2,6 +2,7 @@ import type { DataSource } from './data/DataSource';
 import { SyntheticSource } from './data/synthetic/SyntheticSource';
 import { WebSocketSource } from './data/WebSocketSource';
 import type { ControlCommand } from './domain/types';
+import type { LodMode } from './render/lod';
 import { useUi } from './state/store';
 import { WorldModel } from './world/WorldModel';
 
@@ -13,6 +14,7 @@ export interface SessionConfig {
   agents: number;
   speed: number;
   paused: boolean;
+  lod: LodMode;
 }
 
 function intParam(p: URLSearchParams, key: string, fallback: number, lo: number, hi: number): number {
@@ -22,7 +24,7 @@ function intParam(p: URLSearchParams, key: string, fallback: number, lo: number,
 
 /**
  * URL parameters: ?source=synthetic|ws, &url=ws://host/worlds/1/stream, &seed=, &map=, &agents=,
- * &speed=, &paused=1. Defaults: synthetic fixture, seed 7, 128x128, 600 agents.
+ * &speed=, &paused=1, &lod=auto|detail|dots|density. Defaults: synthetic fixture, seed 7, 128x128, 600 agents.
  */
 export function parseConfig(search: string): SessionConfig {
   const p = new URLSearchParams(search);
@@ -35,6 +37,7 @@ export function parseConfig(search: string): SessionConfig {
     agents: intParam(p, 'agents', 600, 0, 200_000),
     speed: Number.isFinite(speed) && speed > 0 ? speed : 1,
     paused: p.get('paused') === '1',
+    lod: (['detail', 'dots', 'density'] as const).find((l) => l === p.get('lod')) ?? 'auto',
   };
 }
 

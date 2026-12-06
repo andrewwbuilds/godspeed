@@ -1,4 +1,4 @@
-import { Application, BufferImageSource, Container, Graphics, Matrix, Particle, ParticleContainer, Sprite, Texture, type IParticle } from 'pixi.js';
+import { Application, BufferImageSource, UPDATE_PRIORITY, Container, Graphics, Matrix, Particle, ParticleContainer, Sprite, Texture, type IParticle } from 'pixi.js';
 import type { AgentFrame } from '../domain/types';
 import { useUi, type UiState } from '../state/store';
 import { indexOf } from '../world/IdIndex';
@@ -43,19 +43,37 @@ class ParticlePool {
   readonly container: ParticleContainer;
   private readonly pool: Particle[] = [];
 
-  constructor(readonly texture: Texture) {
+  private uniformScale = -1;
+
+  constructor(
+    readonly texture: Texture,
+    dynamicVertex = true,
+  ) {
     this.container = new ParticleContainer({
       texture,
-      dynamicProperties: { position: true, color: true, vertex: true, rotation: false, uvs: false },
+      dynamicProperties: { position: true, color: true, vertex: dynamicVertex, rotation: false, uvs: false },
     });
     this.container.cullable = false;
+  }
+
+  /** For pools with static vertex data: re-upload only when the shared scale changes. */
+  setUniformScale(scale: number, active: IParticle[]): void {
+    if (scale === this.uniformScale) return;
+    this.uniformScale = scale;
+    for (const p of this.pool) {
+      p.scaleX = scale;
+      p.scaleY = scale;
+    }
+    void active;
+    this.container.update();
   }
 
   /** Ensure exactly n active particles; returns the active array to write into. */
   activate(n: number): IParticle[] {
     const active = this.container.particleChildren;
     while (this.pool.length < n) {
-      this.pool.push(new Particle({ texture: this.texture, anchorX: 0.5, anchorY: 0.5 }));
+      const s = this.uniformScale > 0 ? this.uniformScale : 1;
+      this.pool.push(new Particle({ texture: this.texture, anchorX: 0.5, anchorY: 0.5, scaleX: s, scaleY: s }));
     }
     if (active.length !== n) {
       if (active.length > n) active.length = n;
@@ -117,6 +135,9 @@ export class WorldRenderer {
   private lastNow = 0;
   private frameTimes = new Float32Array(600);
   private frameTimeCount = 0;
+  private workTimes = new Float32Array(600);
+  private workCount = 0;
+  private frameStart = 0;
   private lastStatsAt = 0;
   private dragRegion: { r0: number; c0: number; r1: number; c1: number } | null = null;
   private viewFrame: AgentFrame | null = null;
@@ -146,9 +167,9 @@ export class WorldRenderer {
     this.app.canvas.setAttribute('aria-label', 'World view');
     this.app.canvas.setAttribute('role', 'img');
     parent.appendChild(this.app.canvas);
-    this.agentsDetail = new ParticlePool(makeGlowTexture());
-    this.agentsDots = new ParticlePool(makeDotTexture());
-    this.trails = new ParticlePool(makeDotTexture());
+    this.agentsDetail = new ParticlePool(makeGlowTexture(), false);
+    this.agentsDots = new ParticlePool(makeDotTexture(), false);
+    this.trails = new ParticlePool(makeDotTexture(), false);
     this.effectsPool = new ParticlePool(makeRingTexture());
     this.objectsPool = new ParticlePool(makeDiamondTexture());
     this.agentsDetail.container.blendMode = 'add';
@@ -165,6 +186,7 @@ export class WorldRenderer {
       this.overlayGfx,
     );
     this.app.ticker.add(() => this.frame());
+    this.app.ticker.add(() => this.recordWork(), undefined, UPDATE_PRIORITY.UTILITY);
   }
 
   destroy(): void {
@@ -224,9 +246,15 @@ export class WorldRenderer {
     this.resourceChannelShown = channel;
   }
 
+  private recordWork(): void {
+    this.workTimes[this.workCount % this.workTimes.length] = performance.now() - this.frameStart;
+    this.workCount++;
+  }
+
   /** One animation frame. Public for deterministic benchmarking. */
   frame(): void {
     const now = performance.now();
+    this.frameStart = now;
     const dt = this.lastNow ? now - this.lastNow : 16.7;
     this.lastNow = now;
     if (this.frameTimeCount > 0 || dt < 1000) {
@@ -334,7 +362,7 @@ export class WorldRenderer {
         worldToScreen(cam, rs.col[selIndex]!, rs.row[selIndex]!, s);
         p.x = s[0]!;
         p.y = s[1]!;
-        p.scaleX = p.scaleY = (detail ? 18 : 6) / pool.texture.width;
+        pool.setUniformScale((detail ? 18 : 6) / pool.texture.width, ps);
         p.color = packColor(lineageColor(rs.lineage[selIndex]!), 1);
       }
       return;
@@ -342,17 +370,25 @@ export class WorldRenderer {
     const ps = pool.activate(cull.count);
     const texW = pool.texture.width;
     const px = detail ? Math.min(30, Math.max(10, cam.zoom * 1.25)) : Math.min(5, Math.max(2, cam.zoom * 0.55));
-    const scale = px / texW;
+    pool.setUniformScale(Math.round((px / texW) * 64) / 64, ps);
+    const dimColor = packColor(0x5a606c, 0.35);
+    let lastLin = -3;
+    let lastColor = 0;
     for (let k = 0; k < cull.count; k++) {
       const i = cull.index[k]!;
       const p = ps[k]!;
       p.x = cull.sx[k]!;
       p.y = cull.sy[k]!;
-      p.scaleX = scale;
-      p.scaleY = scale;
       const lin = rs.lineage[i]!;
-      const dim = focus && lin !== selLineage;
-      p.color = dim ? packColor(0x5a606c, 0.35 * rs.fade[i]!) : packColor(lineageColor(lin), rs.fade[i]!);
+      const fade = rs.fade[i]!;
+      if (focus && lin !== selLineage) p.color = fade === 1 ? dimColor : packColor(0x5a606c, 0.35 * fade);
+      else if (fade === 1) {
+        if (lin !== lastLin) {
+          lastLin = lin;
+          lastColor = packColor(lineageColor(lin), 1);
+        }
+        p.color = lastColor;
+      } else p.color = packColor(lineageColor(lin), fade);
     }
   }
 
@@ -368,7 +404,7 @@ export class WorldRenderer {
     const ps = this.trails.activate(agents * frames.length);
     const rs = this.renderState;
     const dotPx = Math.max(1.5, Math.min(4, cam.zoom * 0.22));
-    const scale = dotPx / this.trails.texture.width;
+    this.trails.setUniformScale(Math.round((dotPx / this.trails.texture.width) * 64) / 64, ps);
     const tmp = [0, 0];
     let k = 0;
     for (let f = 0; f < frames.length; f++) {
@@ -387,7 +423,6 @@ export class WorldRenderer {
         worldToScreen(cam, fr.col[j]!, fr.row[j]!, tmp);
         p.x = tmp[0]!;
         p.y = tmp[1]!;
-        p.scaleX = p.scaleY = scale;
         const lin = rs.lineage[i]!;
         p.color = focus && lin !== selLineage ? 0 : packColor(lineageColor(lin), alpha);
       }
@@ -418,7 +453,7 @@ export class WorldRenderer {
     const n = this.effects.length;
     const ps = this.effectsPool.activate(n * 2);
     const tex = this.effectsPool.texture.width;
-    const base = detail ? Math.max(14, cam.zoom * 2.2) : Math.max(8, cam.zoom * 1.6);
+    const base = detail ? Math.min(40, Math.max(12, cam.zoom * 1.2)) : Math.max(6, cam.zoom * 1.2);
     const tmp = [0, 0];
     for (let k = 0; k < n; k++) {
       const e = this.effects[k]!;
@@ -434,13 +469,13 @@ export class WorldRenderer {
         if (e.kind === 'signal') {
           const tt = t - ring * 0.25;
           if (tt > 0) {
-            size = base * (0.3 + tt * 1.6);
-            alpha = 0.7 * (1 - tt);
+            size = base * (0.3 + tt * 1.2);
+            alpha = 0.55 * (1 - tt);
           }
         } else if (ring === 0) {
           color = e.kind === 'give' ? COLORS.give : e.kind === 'attack' ? COLORS.attack : COLORS.death;
           size = e.kind === 'death' ? base * (1 - t * 0.7) : base * (0.4 + t * 0.8);
-          alpha = (e.kind === 'death' ? 0.6 : 0.85) * (1 - t);
+          alpha = (e.kind === 'death' ? 0.5 : 0.7) * (1 - t);
         }
         p.scaleX = p.scaleY = size / tex;
         p.color = alpha > 0 ? packColor(color, alpha) : 0;
@@ -576,8 +611,14 @@ export class WorldRenderer {
     return { nonBackground: total ? non / total : 0, distinct: seen.size };
   }
 
+  /** Main-thread work per frame (ms): world update + Pixi render submission. */
+  workTimeSamples(): number[] {
+    return Array.from(this.workTimes.subarray(0, Math.min(this.workCount, this.workTimes.length)));
+  }
+
   resetFrameTimes(): void {
     this.frameTimeCount = 0;
+    this.workCount = 0;
   }
 
   // ---- interaction API (used by input handlers, keyboard shortcuts and tests) ----

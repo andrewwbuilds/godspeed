@@ -147,7 +147,8 @@ export class SyntheticWorld {
     const centers: [number, number][] = [];
     for (let g = 0; g < groups; g++) centers.push(this.randomLand());
     const spread = Math.max(2, Math.min(this.cfg.width, this.cfg.height) / 14);
-    for (let k = 0; k < target; k++) {
+    const initial = Math.max(1, Math.round(target * 0.85));
+    for (let k = 0; k < initial; k++) {
       const g = k % groups;
       const [cr, cc] = centers[g]!;
       let r = cr;
@@ -236,8 +237,7 @@ export class SyntheticWorld {
     }
 
     const pop = Math.max(1, this.population);
-    const pressure = Math.min(4, Math.max(0.05, (targetPopulation / pop) ** 2));
-    const pRepro = 0.012 * pressure;
+    const pRepro = pop >= targetPopulation ? 0 : 0.012 * Math.min(4, (targetPopulation / pop) ** 2);
 
     for (let s = 0; s < this.cap; s++) {
       if (!this.alive[s]) continue;
@@ -316,7 +316,7 @@ export class SyntheticWorld {
 
       let other = this.cellHead[cellIdx]!;
       while (other >= 0 && (other === s || !this.alive[other])) other = this.cellNext[other]!;
-      if (other >= 0 && rng.next() < 0.03) {
+      if (other >= 0 && rng.next() < 0.012) {
         let held = -1;
         for (let k = 0; k < INV; k++) if (this.inv[s * INV + k]! >= 1) held = k;
         if (held >= 0 && rng.next() < 0.6) {

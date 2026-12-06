@@ -16,7 +16,7 @@ export function Timeline() {
     if (!range) return '';
     const [a, b] = range;
     const span = Math.max(1, b - a);
-    const bins = 120;
+    const bins = Math.max(2, Math.min(120, span + 1));
     const counts = new Array<number>(bins).fill(0);
     for (const [t, n] of session.model.eventCountsByTick) {
       if (t < a || t > b) continue;

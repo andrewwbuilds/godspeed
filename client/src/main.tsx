@@ -8,10 +8,13 @@ import '@fontsource/ibm-plex-sans-condensed/600.css';
 import './styles.css';
 import { App } from './App';
 import { parseConfig, startSession } from './session';
+import { useUi } from './state/store';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
-const session = startSession(parseConfig(window.location.search));
+const config = parseConfig(window.location.search);
+if (config.lod !== 'auto') useUi.getState().set({ lodMode: config.lod });
+const session = startSession(config);
 window.addEventListener('pagehide', () => session.stop());
 createRoot(root).render(
   <StrictMode>

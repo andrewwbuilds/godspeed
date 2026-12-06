@@ -20,7 +20,7 @@ export function OverlayPanel() {
   const projection = useUi((s) => s.projection);
   const set = useUi((s) => s.set);
   useUi((s) => s.dataVersion);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 820);
   const resourceTypes = session.model.world?.resourceTypes ?? [];
   return (
     <section className={open ? 'overlays panel' : 'overlays panel collapsed'} aria-label="Overlays" data-testid="overlay-panel">

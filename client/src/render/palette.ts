@@ -27,8 +27,8 @@ export function hex(rgb: number): string {
 }
 
 export const GOLDEN_ANGLE = 137.50776405;
-const LIGHTNESS_TIERS = [0.8, 0.68, 0.9] as const;
-const CHROMA_TIERS = [0.15, 0.17, 0.1] as const;
+const LIGHTNESS_TIERS = [0.8, 0.68, 0.87] as const;
+const CHROMA_TIERS = [0.15, 0.17, 0.13] as const;
 
 /**
  * Lineage colour. Hue walks the golden angle so consecutive lineage ids are maximally
@@ -83,6 +83,9 @@ export const COLORS = {
 
 /** Sequential ramp for resource density overlays (dark teal -> phosphor -> white). */
 export const DENSITY_RAMP: readonly number[] = [0x0b2b3a, 0x0f5a5c, 0x2e9c6e, 0x9bd84f, 0xf3ffb0, 0xffffff];
+
+/** Agent density heatmap ramp (violet -> magenta -> amber -> white), distinct from resource ramps. */
+export const AGENT_DENSITY_RAMP: readonly number[] = [0x2a0f3d, 0x6a1b6b, 0xc2367a, 0xff7f50, 0xffd27a, 0xffffff];
 
 export function rampColor(ramp: readonly number[], t: number): number {
   const x = Math.min(1, Math.max(0, t)) * (ramp.length - 1);

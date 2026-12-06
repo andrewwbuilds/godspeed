@@ -15,6 +15,7 @@ export interface DebugHandle {
   zoom(): number | null;
   camera(): { col: number; row: number; zoom: number; projection: string } | null;
   frameTimes(): number[];
+  workTimes(): number[];
   resetFrameTimes(): void;
   agentIds(limit: number): number[];
   /** Page (client) coordinates of an agent in the displayed frame. */
@@ -46,6 +47,7 @@ export function installDebugHandle(session: Session, renderer: { current: WorldR
       return c ? { col: c.col, row: c.row, zoom: c.zoom, projection: c.projection } : null;
     },
     frameTimes: () => renderer.current?.frameTimeSamples() ?? [],
+    workTimes: () => renderer.current?.workTimeSamples() ?? [],
     resetFrameTimes: () => renderer.current?.resetFrameTimes(),
     agentIds: (limit) => {
       const f = session.model.frames.latest;
