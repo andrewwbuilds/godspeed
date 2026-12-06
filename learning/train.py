@@ -22,6 +22,7 @@ def summarize_stats(stats: dict) -> dict:
         "deaths": deaths,
         "births": jnp.sum(stats["births"]),
         "food_per_tick": jnp.mean(stats["food"]),
+        "emissions_per_tick": jnp.mean(stats["emissions"]),
         "reward_per_tick": jnp.mean(stats["reward"]),
         "mean_lifetime_at_death": jnp.sum(stats["lifetime_at_death"]) / jnp.maximum(deaths, 1),
         "episodes": jnp.sum(stats["episode_end"]),

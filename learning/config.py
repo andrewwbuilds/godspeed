@@ -10,6 +10,7 @@ from agents.config import AgentConfig
 
 SharingMode = Literal["shared", "family", "independent"]
 CommAblation = Literal["none", "zero", "shuffle", "remove"]
+CommMode = Literal["learned", "random", "silent"]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -47,6 +48,9 @@ class PPOConfig:
     sharing: SharingMode = "shared"
     num_policies: int = 1
     comm_ablation: CommAblation = "none"
+    comm_mode: CommMode = "learned"
+    freeze_symbol_head: bool = False
+    symbol_entropy_bonus: bool = True
 
     def __post_init__(self) -> None:
         if self.rollout_len % self.seq_len:
