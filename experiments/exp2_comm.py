@@ -784,6 +784,16 @@ def contrasts(summaries, stat_rows) -> list[dict]:
                                    f"{name}: I(m; x_private) (shuffle-subtracted) learned vs "
                                    "frozen head",
                                    welch_t(task_iv, task_fr), task_iv.size, task_fr.size)
+    # H2.6: the scaffold cell against the plain protocol, when both were run.
+    for structure in {st for st, _ in _cells_present(summaries)}:
+        cells = {c for st, c in _cells_present(summaries) if st == structure}
+        if {"none", "scaffold"} <= cells:
+            plain = _food(summaries, structure, "none", iv)
+            scaffold = _food(summaries, structure, "scaffold", iv)
+            tests[f"H2.6[{structure}/scaffold]"] = (
+                structure, "scaffold",
+                f"{structure}: food {iv} scaffold vs plain protocol",
+                welch_t(scaffold, plain), scaffold.size, plain.size)
     adj = holm({k: v[3]["p"] for k, v in tests.items()})
     rows = []
     for k, (structure, cell, text, res, na, nb) in tests.items():

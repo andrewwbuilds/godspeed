@@ -446,10 +446,125 @@ relatives gain, so the bottleneck in this system is on the listening side (credi
 through a sparse arrival reward), not on the speaker's willingness. A bias that pays for talking
 cannot substitute for a learner that can attribute arrival to a cue.
 
-Limits, stated rather than smoothed: n = 3 per cell (MDE d = 1.62 at alpha 0.05, 1.97 under Holm,
-so only a large effect was detectable); one model size; one preset; mock task only; the kin arm's
+Limits, stated rather than smoothed: n = 3 per cell, so only a very large effect was detectable
+(exact two-sample MDE at alpha 0.05, 80% power: d = 3.08 for the between-run contrasts and
+d = 3.27 for the paired ones — an earlier draft quoted 1.62/1.97, which is the normal-approximation
+value and understates the requirement at this n; corrected here); one model size; one preset; mock task only; the kin arm's
 relatives come from a reproduction rule that changes population dynamics relative to §7 (which is
 why the `independent` structure is re-run here rather than borrowed from §7.6); H2.5 cross-play is
 not attempted. Nothing here is language; no candidate protocol was observed; and the reward
 structures are inductive biases, so they say nothing about whether unaided emergence would produce
 signalling at a larger budget.
+
+## 9. Scaffolded co-adaptation (AND-34, Experiment 2c)
+
+§8's numbers support two readings: listeners cannot exploit a learned channel, or a co-evolving
+pair never bootstraps one because early random messages carry no learnable signal. The oracle arm
+(0.669 vs 0.092) shows listeners *can* exploit an informative channel, which points at the second
+reading. This section tests it directly.
+
+### 9.1 The two cells
+
+| cell | protocol | label |
+|---|---|---|
+| `none` | trained exactly as the Experiment-2b arms | none |
+| `scaffold` | first third of the run: the environment writes the true patch direction into each listener (`oracle_messages=True`) while the speaker is held silent — the new `receive_only` channel mode masks the emitted-symbol head to SILENT, so the policy hears but cannot speak and pays no emission cost. Then the symbol head is released, the oracle is switched off, and the pair co-adapts for the remaining two thirds at an identical budget. | **SCAFFOLDING (INDUCTIVE BIAS)** |
+
+What the bias makes learnable, in one sentence: it gives the listener a reward-relevant gradient
+toward "move in the direction I am told" before it has to discover that a *speaker* could be the
+one doing the telling, which is exactly what a randomly initialised pair cannot get on its own.
+
+Labels: `learning/config.py:SCAFFOLD_LABEL`, `learning/comm.py` (`receive_only` docstring), a
+`cell` column in every Parquet table and `cell_label` in each `config.json`, and every table below.
+Nothing is ever pooled across cells.
+
+### 9.2 Commands
+
+```bash
+~/.capy/work/run_exp2c_all.sh   # two shards (one per cell), n = 5, 600 updates, interventions
+python -m experiments.exp2_comm analyse --out benchmarks/learning/results/exp2c
+```
+
+n = 5 per cell, identical seeds (7300-7304), budget and analysis as §8; exact MDE at alpha 0.05,
+80% power is d = 2.03 (between-run) and 1.69 (paired). The six-arm reference points are those of
+§8.4 (same preset, seeds and budget), not re-run.
+
+### 9.3 The mismatch test
+
+After release, the listener keeps its trained policy and the speaker it hears becomes an untrained
+one: every would-be emission is replaced by an independent uniform draw over the 16 symbols
+(`fresh_speaker`, `learning/interventions.py`). A protocol that exists only because the listener
+ignores messages does not degrade under it; a real one does. It is reported beside the standard
+`removal` intervention, with the same pairing (same policy, same worlds, same seeds).
+
+### 9.4 Measured results (n = 5 per cell, learned recurrent, independent reward)
+
+| cell | food/listener/tick [95% CI] | lifetime | H(m) / routine share | emit rate | delivery rate | CIC nats [ceiling] |
+|---|---|---|---|---|---|---|
+| `none` (plain) | 0.0921 [0.0837, 0.1004] | 124.5 | 2.40 / 0.24 | 0.0096 | 0.0274 | 5.8e-07 [0.38] |
+| `scaffold` (BIAS) | 0.1168 [0.0984, 0.1352] | 125.0 | 2.38 / 0.23 | 0.0209 | 0.0606 | 5.4e-06 [1.55] |
+
+Reference points from §8.4 (`independent` structure, same preset and budget): no_comm 0.149,
+random_messages 0.118, oracle_messages (PRIVILEGED) 0.669, frozen_symbol_head 0.103.
+
+The scaffold is +0.0248 food/listener/tick (+27% on the point estimate, Cohen's d = 1.52 against
+the cell's own spread), Welch p = 0.056, p_holm = 0.169 (H2.6, added to the same Holm family at the
+brief's request and reported whether or not it clears): **not significant at n = 5, and below the
+cell's MDE (d = 2.03), so it is a direction, not a demonstrated gain.**
+
+Causal battery on the scaffold cell's learned arm (intact 0.1168):
+
+| intervention | food/listener/tick | delta from intact | paired p |
+|---|---|---|---|
+| removal | 0.1137 | -0.0031 | 0.35 |
+| shuffle | 0.1196 | +0.0028 | — |
+| substitution | 0.1147 | -0.0021 | — |
+| delay 1/2/4/8 | 0.1168 / 0.1188 / 0.1144 / 0.1150 | 0.0000 … -0.0018 | — |
+| **fresh_speaker (mismatch test)** | 0.1178 | **-0.0010** | **0.82** |
+
+Replacing the trained speaker with an untrained one does not hurt the listener at all, and neither
+does removing the channel: the released policy's food does not come through messages.
+
+### 9.5 What the scaffold actually did: learnable, then lost
+
+The training curves show the mechanism directly (food per agent-tick from
+`training_curve.parquet`, the last scaffold update and the first release updates):
+
+| seed | fd at update 199 (end of scaffold) | update 210 | update 300 | update 599 |
+|---|---|---|---|---|
+| 7300 | 0.715 | 0.219 | 0.182 | 0.230 |
+| 7301 | 1.109 | 0.254 | 0.254 | 0.154 |
+| 7302 | 0.377 | 0.230 | 0.172 | 0.246 |
+| 7303 | 0.824 | 0.197 | 0.188 | 0.236 |
+| 7304 | 0.303 | 0.189 | 0.270 | 0.168 |
+| mean | 0.666 | 0.218 | — | — |
+| plain cell, update 199 | 0.210 | 0.205 | 0.254 | 0.156 |
+
+Under the oracle the listener does learn to reach the patch (mean 0.666 by the end of the scaffold,
+one seed above 1.1 per agent-tick). Within ten updates of the release it is back at the plain
+cell's level and stays there: once the oracle is switched off, the only messages available are the
+speaker's untrained ones, which are uncorrelated with the patch, so the listener's gradient pushes
+it away from the channel and the speaker gets no gradient that would align anything. The scaffold
+installs the listener's half of a protocol and co-adaptation throws it away.
+
+### 9.6 Answer to the question, and what it licenses
+
+Does a documented incentive-plus-scaffold make functional signalling appear where plain training
+produces silence? **No.** The scaffold cell's food is not distinguishable from the plain cell's
+(p_holm = 0.17), and — the sharper result — its behaviour is causally independent of messages: the
+fresh-speaker mismatch test costs 0.001 food/listener/tick (p = 0.82) and channel removal costs
+0.003 (p = 0.35). Nothing here is a protocol; nothing here is language.
+
+The lever is now measured out at this scale: neither a biased incentive (§8) nor a scaffolded
+listener (§9) installs a communication protocol, and the mechanism is visible — the pair can learn
+to use a good speaker but cannot *create* one from a random one, because the release has no
+correlated signal for either side to climb. What remains, and what the compute decision is about,
+is budget and credit-assignment depth: more parallel worlds and more updates give a randomly
+initialised speaker more chances to become usefully correlated with a listener's success by
+accident, which is the only bridge this setup has.
+
+Limits: n = 5 per cell (MDE d = 2.03/1.69), one model size, one preset, one scaffold fraction
+(1/3), mock task only; a scaffold fraction sweep or a longer release were not run, and the
+no-scaffold large-budget version that could test the bootstrap claim is proposed, not run.
+Nothing here distinguishes "impossible at this scale" from "requires more compute"; it bounds what
+this budget buys.
