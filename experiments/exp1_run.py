@@ -168,6 +168,41 @@ def learned_config(env, arm: str, args) -> TrainConfig:
     )
 
 
+def guard_existing(args) -> None:
+    """Refuse to overwrite a run whose manifest records a different agent-step budget.
+
+    ``run_id`` does not encode the budget, so two shards training the same (arm, task, seed)
+    with different ``--updates`` would otherwise silently replace one another and change the
+    budget behind an already reported number.
+    """
+    path = os.path.join(
+        args.out, "runs", f"arm={args.arm}", f"run_id={_run_id(args)}", "run_manifest.parquet"
+    )
+    if not os.path.exists(path):
+        return
+    import pyarrow.parquet as pq
+
+    existing = pq.read_table(path).to_pylist()[0]["agent_step_budget"]
+    env, _ = make_envs(args.task)
+    updates = args.updates or DEFAULT_BUDGET.get(args.task, (60, 16))[0]
+    worlds = args.worlds or DEFAULT_BUDGET.get(args.task, (60, 16))[1]
+    new = updates * 128 * worlds * env.cfg.num_slots if args.arm in LEARNED else 0
+    if int(existing) != int(new):
+        raise SystemExit(
+            f"refusing to overwrite {path}: existing budget {existing} != new budget {new}. "
+            "Use a different --tag."
+        )
+
+
+def _run_id(args) -> str:
+    run_id = f"{args.arm}-{args.task}-s{args.seed}"
+    if args.gamma != 0.99:
+        run_id += f"-g{args.gamma}"
+    if args.tag:
+        run_id += f"-{args.tag}"
+    return run_id
+
+
 def training_curve_rows(run_id: str, arm: str, metrics: dict, per_update: int) -> list[dict]:
     rows = []
     n = int(np.asarray(metrics["loss"]).shape[0])
@@ -240,6 +275,7 @@ def main() -> None:
     args = ap.parse_args()
 
     t0 = time.time()
+    guard_existing(args)
     over = {}
     for item in args.override:
         k, _, v = item.partition("=")
@@ -251,11 +287,7 @@ def main() -> None:
             except ValueError:
                 over[k] = v
     env, held = make_envs(args.task, **over)
-    run_id = f"{args.arm}-{args.task}-s{args.seed}"
-    if args.gamma != 0.99:
-        run_id += f"-g{args.gamma}"
-    if args.tag:
-        run_id += f"-{args.tag}"
+    run_id = _run_id(args)
     out = os.path.join(args.out, "runs")
     metrics, budget = {}, 0
 
