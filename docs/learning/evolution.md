@@ -231,10 +231,40 @@ Initial MSE of the seed's starting params ranged 0.125–1.235. Each ES/GA run t
 of wall-clock after compilation. Hyperparameters were not tuned. This validates the optimiser
 plumbing on a toy objective only; it says nothing about agent behaviour.
 
-### Mock food collection
+### Measured: mock food collection (mocks/ M1)
 
-Pending: `mocks/` has not landed on `eng2/learning` yet. The comparison against a random baseline
-(≥3 seeds) will be added here, with its command, when it does.
+The production controller is still being built, so this uses `learning/evolution/mock_food.py`:
+`ForagerMLP`, a minimal evolvable feedforward policy (egocentric grid + biological state → masked
+logits over `action_type` and `direction`; the other heads take their guaranteed default entry and are
+inert in this task). 31,825 parameters, random init, no hand-coded behaviour. Fitness of a candidate
+is food per slot averaged over 2 training worlds × 256 ticks with all agents acting on that
+candidate (worlds are the unit, common random numbers within a generation).
+
+```bash
+python -m learning.evolution.validate mock_food --seeds 0 1 2 3 4 --generations 200 --pop-size 64 \
+  --train-worlds 2 --train-steps 256 --es-sigma 0.05 --es-lr 0.01 --ga-sigma 0.02 \
+  --out benchmarks/learning/results/evolution_mock_food.json
+```
+
+Evaluation uses the protocol of `benchmarks/learning/baseline_gap.py`: 16 fresh worlds per run,
+256 ticks, no training. Per-run values are means over the 16 evaluation worlds; a run (seed) is the
+experimental unit.
+
+| policy | per-run food/slot | mean ± sd over 5 runs |
+|---|---|---|
+| random policy (masked uniform, BASELINE) | 2.16, 2.19, 1.70, 1.77, 1.75 | 1.91 ± 0.24 |
+| ForagerMLP at random init (no evolution) | 1.89, 1.27, 1.68, 1.50, 1.48 | 1.56 ± 0.23 |
+| ForagerMLP evolved with OpenES | 17.94, 18.23, 17.80, 18.65, 18.33 | 18.19 ± 0.33 |
+| ForagerMLP evolved with TruncationGA | 15.19, 15.95, 15.41, 15.49, 15.30 | 15.47 ± 0.29 |
+| heuristic policy (privileged BASELINE, from `baseline_gap.md`) | — | 26.49 ± 0.75 |
+
+Evolution raises food intake about 9–10× over random and over the unevolved init, on held-out
+worlds, and the evolved gap is small relative to the random-to-evolved difference. Hyperparameters
+were tuned on a single held-out seed (100) with a small grid: OpenES σ 0.05 / lr 0.01 (17.6–18.8),
+and GA σ 0.02 (14.6). Each 200-generation run takes ~66–76 s on this machine's 4 CPUs. The privileged
+heuristic baseline is still ahead (26.49), which is expected for a 32K-param reactive policy trained
+for 200 generations with no recurrence. These are mock-env numbers and say nothing about Engineer 1's
+simulation.
 
 ## Checkpointing
 
@@ -257,8 +287,10 @@ never copying learned params (distinct birth vs learned params, output invariant
 Lamarckian copying them, cultural-control sharing nothing (output invariant to the parent, ~0
 correlation), recurrent reset, lineage records, unique ids over many generations, extinction
 detection, BirthEvent-compatible Parquet, family modes, pending-birth queue, diversity metrics vs
-brute force, ES/GA convergence and reproducibility, and the Orbax round-trip. Tests use small
-stand-in MLP and GRU params (`tests/learning/evolution/standins.py`), not the production controller.
+brute force, ES/GA convergence and reproducibility, the Orbax round-trip, and the mock food-collection
+forager (actions valid under the contract mask, shared random numbers within a generation, evolution
+driving the fitness up). Tests use small stand-in MLP and GRU params
+(`tests/learning/evolution/standins.py`), not the production controller.
 
 ## Open questions
 
