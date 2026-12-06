@@ -14,6 +14,9 @@ class Settings:
     stream_ring: int = 1024
     client_queue: int = 64
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
+    # trained-policy checkpoints: policy="checkpoint:<name>" resolves through this registry
+    policy_config: Path = Path("configs/game/policies.yaml")
+    policy_checkpoints: Path = Path("benchmarks/learning/results/exp1/checkpoints")
 
     @staticmethod
     def from_env() -> Settings:
@@ -27,4 +30,8 @@ class Settings:
                 o for o in env("GODSPEED_CORS_ORIGINS",
                                "http://localhost:5173,http://127.0.0.1:5173").split(",") if o
             ),
+            policy_config=Path(env("GODSPEED_POLICY_CONFIG", "configs/game/policies.yaml")),
+            policy_checkpoints=Path(env(
+                "GODSPEED_POLICY_CHECKPOINTS",
+                "benchmarks/learning/results/exp1/checkpoints")),
         )

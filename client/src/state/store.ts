@@ -40,6 +40,10 @@ export interface WorldSession {
   seed: number;
   policy: string;
   policyMode: string;
+  /** "trained" for a frozen checkpoint policy, "baseline_*" for the labelled baselines. */
+  policyKind: string;
+  policyIsBaseline: boolean;
+  policyVersion: string;
   name: string | null;
   configHash: string;
 }

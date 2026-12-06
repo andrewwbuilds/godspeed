@@ -1,0 +1,171 @@
+{
+ "benchmark": "policy_checkpoint",
+ "data_label": "SYNTHETIC",
+ "data_note": "mock_jax worlds (Engineer 2 mock gridworld). The trained policy is an Experiment 1 checkpoint trained on the same SYNTHETIC mock task; neither the world nor the numbers are simulation results.",
+ "seed": 0,
+ "repeats": 3,
+ "ticks_small": 60,
+ "ticks_large": 20,
+ "command": "benchmarks/server/bench_policy.py --case 128:128",
+ "checkpoint_root": "benchmarks/learning/results/exp1/checkpoints",
+ "trained_present": true,
+ "rows": [
+  {
+   "policy": "random",
+   "policy_kind": "baseline_random",
+   "pol_version": "agents.baselines",
+   "is_baseline": true,
+   "map": 128,
+   "population": 128,
+   "create_and_init_s": 1.171,
+   "ticks_per_s_median": 157.84,
+   "ticks_per_s_all": [
+    181.11,
+    157.84,
+    153.85
+   ],
+   "checkpoint_s": 0.0177,
+   "checkpoint_bytes": 142694,
+   "reported_ticks_per_s": 154.91
+  },
+  {
+   "policy": "checkpoint:exp1-food-collection-gru",
+   "policy_kind": "trained",
+   "pol_version": "exp1-shared-gru@update60",
+   "is_baseline": false,
+   "map": 128,
+   "population": 128,
+   "create_and_init_s": 1.139,
+   "ticks_per_s_median": 81.77,
+   "ticks_per_s_all": [
+    81.77,
+    78.97,
+    97.83
+   ],
+   "checkpoint_s": 0.0116,
+   "checkpoint_bytes": 172943,
+   "reported_ticks_per_s": 97.48
+  },
+  {
+   "mode": "session",
+   "policy": "random",
+   "policy_kind": "baseline_random",
+   "pol_version": "agents.baselines",
+   "is_baseline": true,
+   "map": 128,
+   "population": 128,
+   "create_and_init_s": 1.055,
+   "ticks_per_s_median": 188.679,
+   "ticks_per_s_all": [
+    219.598,
+    188.679,
+    161.528
+   ],
+   "checkpoint_s": 0.0073,
+   "checkpoint_bytes": 142695,
+   "peak_rss_mb": 1406
+  },
+  {
+   "mode": "session",
+   "policy": "checkpoint:exp1-food-collection-gru",
+   "policy_kind": "trained",
+   "pol_version": "exp1-shared-gru@update60",
+   "is_baseline": false,
+   "map": 128,
+   "population": 128,
+   "create_and_init_s": 2.199,
+   "ticks_per_s_median": 76.807,
+   "ticks_per_s_all": [
+    3.863,
+    90.749,
+    76.807
+   ],
+   "checkpoint_s": 0.0168,
+   "checkpoint_bytes": 172958,
+   "peak_rss_mb": 1767
+  },
+  {
+   "mode": "session",
+   "policy": "random",
+   "policy_kind": "baseline_random",
+   "pol_version": "agents.baselines",
+   "is_baseline": true,
+   "map": 64,
+   "population": 128,
+   "create_and_init_s": 1.169,
+   "ticks_per_s_median": 161.534,
+   "ticks_per_s_all": [
+    160.263,
+    161.534,
+    162.814
+   ],
+   "checkpoint_s": 0.0112,
+   "checkpoint_bytes": 81248,
+   "peak_rss_mb": 726
+  },
+  {
+   "mode": "session",
+   "policy": "checkpoint:exp1-food-collection-gru",
+   "policy_kind": "trained",
+   "pol_version": "exp1-shared-gru@update60",
+   "is_baseline": false,
+   "map": 64,
+   "population": 128,
+   "create_and_init_s": 2.22,
+   "ticks_per_s_median": 117.701,
+   "ticks_per_s_all": [
+    14.535,
+    122.803,
+    117.701
+   ],
+   "checkpoint_s": 0.0148,
+   "checkpoint_bytes": 111514,
+   "peak_rss_mb": 931
+  },
+  {
+   "mode": "session",
+   "policy": "random",
+   "policy_kind": "baseline_random",
+   "pol_version": "agents.baselines",
+   "is_baseline": true,
+   "map": 64,
+   "population": 1024,
+   "create_and_init_s": 2.349,
+   "ticks_per_s_median": 0.802,
+   "ticks_per_s_all": [
+    0.853,
+    0.752
+   ],
+   "checkpoint_s": 0.2994,
+   "checkpoint_bytes": 454031,
+   "peak_rss_mb": 4946
+  },
+  {
+   "mode": "session",
+   "policy": "checkpoint:exp1-food-collection-gru",
+   "policy_kind": "trained",
+   "pol_version": "exp1-shared-gru@update60",
+   "is_baseline": false,
+   "map": 64,
+   "population": 1024,
+   "create_and_init_s": 3.371,
+   "ticks_per_s_median": 0.533,
+   "ticks_per_s_all": [
+    0.322,
+    0.744
+   ],
+   "checkpoint_s": 0.3194,
+   "checkpoint_bytes": 692715,
+   "peak_rss_mb": 5244
+  }
+ ],
+ "commands": [
+  "benchmarks/server/bench_policy.py --case 128:128",
+  "benchmarks/server/bench_policy.py --mode session --case 128:128 --only random --merge",
+  "benchmarks/server/bench_policy.py --mode session --case 128:128 --only trained --merge",
+  "benchmarks/server/bench_policy.py --mode session --case 64:128 --only random --merge",
+  "benchmarks/server/bench_policy.py --mode session --case 64:128 --only trained --merge",
+  "benchmarks/server/bench_policy.py --mode session --case 64:1024 --only random --ticks-large 2 --repeats 2 --merge",
+  "benchmarks/server/bench_policy.py --mode session --case 64:1024 --only trained --ticks-large 2 --repeats 2 --merge"
+ ]
+}

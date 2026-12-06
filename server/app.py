@@ -62,6 +62,15 @@ ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
+def policy_out(s: WorldSession) -> dict[str, Any]:
+    p = s.policy.info()
+    return {"policy_id": p.policy_id, "kind": p.kind, "version": p.version,
+            "is_baseline": p.is_baseline, "supports_learning": p.supports_learning,
+            "learning_enabled": s.config.policy_mode == "continued_learning",
+            "notes": p.notes, "checkpoint_ref": p.checkpoint_ref,
+            "metadata": dict(p.metadata)}
+
+
 def world_info(s: WorldSession) -> dict[str, Any]:
     return {
         "world_id": s.world_id, "name": s.config.name, "branch_id": s.branch["branch_id"],
@@ -71,7 +80,8 @@ def world_info(s: WorldSession) -> dict[str, Any]:
         "config_hash": s.config_hash, "experiment_id": s.config.experiment_id, "mock": s.mock,
         "data_label": s.data_label, "sim_version": s.caps.sim_version,
         "created_at": s.created_at, "error": s.error,
-        "parent_checkpoint_id": s.branch.get("parent_checkpoint_id"), "stats": s.stats(),
+        "parent_checkpoint_id": s.branch.get("parent_checkpoint_id"),
+        "policy_info": policy_out(s), "stats": s.stats(),
     }
 
 
@@ -149,8 +159,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "stream_schema_version": STREAM_SCHEMA_VERSION, "worlds": len(m.sessions)}
 
     @app.get("/adapters", response_model=AdaptersResponse, tags=["service"])
-    async def adapters():
-        status = adapter_status()
+    async def adapters(m: M):
+        status = await asyncio.to_thread(adapter_status, m.settings)
         caps = {"fixture": caps_to_dict(fixture_capabilities())}
         if status["mock_jax"]["available"]:
             from server.adapters.mock_jax import mock_capabilities
@@ -183,13 +193,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/worlds/{world_id}/config", response_model=WorldConfigOut, tags=["worlds"])
     async def get_config(s: W):
-        p = s.policy.info()
         return {"world_id": s.world_id, "config": s.config, "config_hash": s.config_hash,
-                "capabilities": caps_to_dict(s.caps),
-                "policy": {"policy_id": p.policy_id, "kind": p.kind, "version": p.version,
-                           "is_baseline": p.is_baseline, "supports_learning": p.supports_learning,
-                           "learning_enabled": s.config.policy_mode == "continued_learning",
-                           "notes": p.notes},
+                "capabilities": caps_to_dict(s.caps), "policy": policy_out(s),
                 "mock": s.mock, "data_label": s.data_label}
 
     @app.post("/worlds/{world_id}/init", response_model=WorldInfo, tags=["lifecycle"],
@@ -325,7 +330,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/worlds/{world_id}/capabilities", tags=["interventions"],
              response_model=CapabilitiesOut)
     async def capabilities(s: W):
-        return caps_to_dict(s.caps)
+        return {**caps_to_dict(s.caps), "policy": policy_out(s)}
 
     # checkpoints and branching
 

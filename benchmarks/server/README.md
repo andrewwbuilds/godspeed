@@ -377,3 +377,49 @@ moved off the event loop, (3) `msgpack_bin` - and only after those, protocol fra
 Revisit binary framing when a payload is wanted at 30+ ticks/s for many clients over a constrained
 link: at 256/1024 early phase the uncompressed stream is 57.6 Mbit/s per client, which is where a
 25 % cut starts to matter.
+
+### `bench_policy.py` - frozen trained policy vs the random baseline
+
+A world driven by an Experiment 1 recurrent PPO checkpoint (`policy:
+"checkpoint:exp1-food-collection-gru"`, `configs/game/policies.yaml`) against the same mock_jax
+world driven by `agents.baselines.random_policy`. SYNTHETIC mock worlds; the checkpoint was
+trained on the same mock task, so this measures orchestration cost, not learning.
+
+```bash
+# produce the checkpoint once (writes a gitignored directory), then see docs/game/integration.md
+python -m experiments.exp1_run --task food_collection --arm d_gru_ppo --seed 1000
+
+# population 128 through HTTP (same path as bench_mock_jax.py), 60 ticks x 3 repeats
+python benchmarks/server/bench_policy.py --case 128:128
+# population 1024 through WorldSession, one policy per process (each 1024-slot world needs
+# ~5 GB, and two of them in one process exceed this machine's 14.1 GiB command cap)
+python benchmarks/server/bench_policy.py --mode session --case 64:1024 --only random \
+    --ticks-large 2 --repeats 2 --merge
+python benchmarks/server/bench_policy.py --mode session --case 64:1024 --only trained \
+    --ticks-large 2 --repeats 2 --merge
+```
+
+| mode | map | pop (slots) | policy | ticks/s median | runs | peak RSS | checkpoint KB |
+|---|---|---|---|---|---|---|---|
+| http | 128 | 128 | random baseline | 157.8 | 181.1, 157.8, 153.9 | - | 143 |
+| http | 128 | 128 | trained (frozen GRU) | 81.8 | 81.8, 79.0, 97.8 | - | 173 |
+| session | 64 | 128 | random baseline | 161.5 | 160.3, 161.5, 162.8 | 0.73 GB | 81 |
+| session | 64 | 128 | trained (frozen GRU) | 117.7 | 14.5, 122.8, 117.7 | 0.93 GB | 112 |
+| session | 64 | 1024 | random baseline | 0.80 | 0.85, 0.75 | 4.9 GB | 454 |
+| session | 64 | 1024 | trained (frozen GRU) | 0.53 | 0.32, 0.74 | 5.2 GB | 693 |
+
+Reading it:
+
+* At 128 slots the trained policy costs ~2.3 ms/tick more than the masked-uniform baseline
+  (8.5 vs 6.2 ms/tick in session mode; 12.2 vs 6.3 ms/tick through HTTP) - the recurrent
+  forward pass on 128 agents, on a CPU with no vectorisation across agents beyond one batched
+  call. The session rows still run at >100 ticks/s, so a 10-30 Hz browser session is not
+  limited by the policy.
+* At 1024 slots both policies are far below one tick per second and need ~5 GB: at that size the
+  mock gridworld's per-tick work (proximity/observation over 1024 slots) dominates everything
+  else, and the trained policy adds ~0.6 s/tick on top. The HTTP path did not complete a
+  1024-slot world here (the process was killed at the machine's 14.1 GiB cap), which is why the
+  1024 rows are session-mode; treat 0.5-0.8 ticks/s as a mock-environment limit on this
+  4 vCPU box, not a property of the adapter.
+* Checkpointing a trained world costs ~12-17 ms through HTTP and stores 173 KB at 128 slots
+  (policy memory included), i.e. the same order as the baseline world.

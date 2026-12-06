@@ -5,6 +5,7 @@ export interface AdapterStatus {
   available: boolean;
   mock: boolean;
   reason: string;
+  checkpoints?: Record<string, CheckpointStatus> | null;
 }
 
 export interface AdaptersResponse {
@@ -68,6 +69,7 @@ export interface CapabilitiesOut {
   mock: boolean;
   data_label: string;
   observation_format: string;
+  policy?: PolicyOut | null;
   supports_checkpoint: boolean;
   interventions: Array<InterventionSpecOut>;
   terrain_legend: Record<string, string>;
@@ -93,6 +95,12 @@ export interface CheckpointInfo {
 
 export interface CheckpointRequest {
   label?: string | null;
+}
+
+export interface CheckpointStatus {
+  path: string;
+  description: string;
+  present: boolean;
 }
 
 export interface DeletedResponse {
@@ -262,6 +270,8 @@ export interface PolicyOut {
   supports_learning: boolean;
   learning_enabled: boolean;
   notes: string;
+  checkpoint_ref?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface RestoreRequest {
@@ -394,6 +404,7 @@ export interface WorldInfo {
   created_at: number;
   error: string | null;
   parent_checkpoint_id: string | null;
+  policy_info?: PolicyOut | null;
   stats: WorldStats;
 }
 

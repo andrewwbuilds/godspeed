@@ -133,21 +133,6 @@ class InterventionSpecOut(BaseModel):
     parameters: dict[str, ParamSpecOut]
 
 
-class CapabilitiesOut(BaseModel):
-    adapter: str
-    sim_version: str
-    mock: bool
-    data_label: str
-    observation_format: str
-    supports_checkpoint: bool
-    interventions: list[InterventionSpecOut]
-    terrain_legend: dict[str, str]
-    resource_channels: list[str]
-    agent_visual_fields: list[str]
-    event_types: list[str]
-    notes: str
-
-
 class PolicyOut(BaseModel):
     policy_id: str
     kind: str
@@ -155,6 +140,24 @@ class PolicyOut(BaseModel):
     is_baseline: bool
     supports_learning: bool
     learning_enabled: bool
+    notes: str
+    checkpoint_ref: str = ""
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class CapabilitiesOut(BaseModel):
+    adapter: str
+    sim_version: str
+    mock: bool
+    data_label: str
+    observation_format: str
+    policy: PolicyOut | None = None
+    supports_checkpoint: bool
+    interventions: list[InterventionSpecOut]
+    terrain_legend: dict[str, str]
+    resource_channels: list[str]
+    agent_visual_fields: list[str]
+    event_types: list[str]
     notes: str
 
 
@@ -192,6 +195,7 @@ class WorldInfo(BaseModel):
     created_at: float
     error: str | None
     parent_checkpoint_id: str | None
+    policy_info: PolicyOut | None = None
     stats: WorldStats
 
 
@@ -349,10 +353,17 @@ class ExperimentInfo(BaseModel):
     data_label: str
 
 
+class CheckpointStatus(BaseModel):
+    path: str
+    description: str
+    present: bool
+
+
 class AdapterStatus(BaseModel):
     available: bool
     mock: bool
     reason: str
+    checkpoints: dict[str, CheckpointStatus] | None = None
 
 
 class AdaptersResponse(BaseModel):
