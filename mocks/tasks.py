@@ -55,6 +55,23 @@ TASKS: dict[str, MockEnvConfig] = {
         initial_food=24,
         max_food=24,
     ),
+    # M4 hard (AND-28). The delay (100 ticks) exceeds 1/(1-gamma) for gamma <= 0.99, so the
+    # discounted value of eating spans 0.37 (0.99) to 0.91 (0.999), and energy is tight enough
+    # that a competent forager still dies before the horizon (heuristic baseline: mean lifespan
+    # 154.2 of 256 ticks, censoring 0.13), so lifespan can rank discount factors at all.
+    "delayed_reward_hard": MockEnvConfig(
+        task="delayed_reward",
+        height=16,
+        width=16,
+        initial_energy=0.8,
+        energy_decay=0.007,
+        food_delay=100,
+        food_energy=0.25,
+        initial_food=4,
+        max_food=12,
+        food_spawn_attempts=1,
+        food_spawn_prob=0.15,
+    ),
     "multi_agent": MockEnvConfig(
         task="multi_agent",
         height=10,
@@ -121,7 +138,7 @@ TASKS: dict[str, MockEnvConfig] = {
         cue_delay=16,
         max_steps=32,
         initial_energy=0.5,
-        energy_decay=0.5 / 28,
+        energy_decay=0.5 / 31,
         initial_food=0,
         max_food=0,
         food_spawn_attempts=0,
@@ -164,7 +181,7 @@ PLAN_TASKS: dict[str, tuple[str, ...]] = {
     "M1": ("food_collection", "partial_observability", "multi_agent"),
     "M2": ("cue_memory",),
     "M3": ("obstacle_navigation",),
-    "M4": ("delayed_reward",),
+    "M4": ("delayed_reward", "delayed_reward_hard"),
     "M5": ("information_sharing", "information_sharing_rival"),
     "M6": ("reproduction",),
 }
@@ -175,12 +192,15 @@ def make_config(task: str, **overrides) -> MockEnvConfig:
         raise KeyError(f"unknown task {task!r}; choose from {sorted(TASKS)}")
     cfg = TASKS[task]
     if task == "cue_memory":
-        # horizon = reveal delay + 16 ticks; starvation at cue_delay + 12, so no food means death
-        # 4 ticks BEFORE the horizon at every D, and one CONSUME carries the agent past it
+        # horizon = reveal delay + 16 ticks. Starvation at cue_delay + 15, i.e. one tick before the
+        # horizon at every D, so no food still means death while the agent stays alive for the
+        # whole post-reveal window (15 ticks to make the 4 moves and eat). The earlier
+        # cue_delay + 12 budget starved agents at D=64 with only 12 post-reveal ticks and made
+        # the delay untestable (every arm measured 0.000 success).
         delay = overrides.get("cue_delay", cfg.cue_delay)
         energy0 = overrides.get("initial_energy", cfg.initial_energy)
         overrides.setdefault("max_steps", delay + 16)
-        overrides.setdefault("energy_decay", energy0 / (delay + 12))
+        overrides.setdefault("energy_decay", energy0 / (delay + 15))
     if "num_slots" in overrides and task == "slot_reuse_fixture":
         overrides.setdefault("initial_energy_schedule", _fixture_schedule(overrides["num_slots"]))
     return dataclasses.replace(cfg, **overrides)
