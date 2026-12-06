@@ -79,7 +79,9 @@ the code (`biomeColor`) and their legend name from the server capabilities.
 
 Resource-density overlays use one sequential ramp for every resource type
 (`#0b2b3a → #0f5a5c → #2e9c6e → #9bd84f → #f3ffb0 → #ffffff`), transparent below 2 %.
-The agent density heatmap (far-zoom LOD) uses the same ramp on a log scale.
+The agent density heatmap (far-zoom LOD) uses a separate warm ramp
+(`#2a0f3d → #6a1b6b → #c2367a → #ff7f50 → #ffd27a → #ffffff`) on a log scale so it is never
+confused with a resource layer.
 
 ## Lineage colours
 
@@ -88,7 +90,7 @@ The agent density heatmap (far-zoom LOD) uses the same ramp on a log scale.
 - Hue walks the golden angle (137.5°) from 20°, so consecutive lineage ids land far apart on
   the hue wheel.
 - Lightness/chroma cycles through three tiers every 7 ids: (L 0.80, C 0.15), (0.68, 0.17),
-  (0.90, 0.10). The first 21 lineages get distinct (hue, tier) pairs (unit-tested).
+  (0.87, 0.13). The first 21 lineages get distinct (hue, tier) pairs (unit-tested).
 - Colours are computed in OKLCH, so equal steps look equally different, and gamut-clipped to
   sRGB.
 - Beyond ~20 simultaneous lineages colours inevitably repeat. That is accepted: colour is a
