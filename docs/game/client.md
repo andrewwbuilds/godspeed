@@ -218,7 +218,7 @@ and controls needs CORS on the server or a dev proxy. Without it the stream stil
   events, status, malformed input), WebSocket gap/resync/reconnect/backoff and REST controls,
   analytics envelope unwrapping (unavailable never becomes zero), API error wording, URL
   session parsing and the live series sampler.
-- `client/e2e/*.spec.ts` (Playwright, 23 tests, Chromium + SwiftShader): rendering smoke with
+- `client/e2e/*.spec.ts` (Playwright, 31 tests, Chromium + SwiftShader): rendering smoke with
   pixel statistics, pause/step/speed wiring, agent selection and inspector fields, region
   selection, feed links, wheel/drag/keyboard camera, follow, isometric, overlay toggles and
   forced LOD, scrubber review mode, the connection screen refusing to invent data for a local
@@ -226,20 +226,101 @@ and controls needs CORS on the server or a dev proxy. Without it the stream stil
   **reconnection mid-session** with `last_seq` resume, analytics screens rendering captured
   MOCK payloads with evidence badges/provenance/unavailable states, a 422 lifecycle rejection
   shown as a human message, 10k agents on a 256 map with LOD transitions, axe-core, keyboard
-  reachability, and responsive layout at 390, 1024 and 1920 px. CI runs the full suite
-  (`.github/workflows/eng3.yml`, ~2 min locally, 25 min job budget).
+  reachability, responsive layout at 390, 1024 and 1920 px, plus AND-32 flows: the interventions
+  panel listing only advertised specs, **schedule → pending → applied with the resource mean
+  moving in the rendered world**, server rejection of an unadvertised type and of a past
+  `scheduled_tick`, **fork → labelled branch → independent run → two-branch comparison →
+  typed-confirmation delete**, a branch-with-children delete refused without force, **replay
+  scrubbing**, and **two branches side by side at the same tick and at independent ticks**.
+  CI runs the full suite (`.github/workflows/eng3.yml`, ~2 min locally, 25 min job budget).
 
 Test files live under `client/` rather than `tests/client/` because Vite and Playwright resolve
 `vitest` and `@playwright/test` from the importing file's directory; the client's
 `node_modules` is in `client/`.
 
+## Interventions, branching and replay (AND-32)
+
+Three surfaces sit on the server's authoritative endpoints; none of them invents state.
+
+**Interventions panel** (world screen, `⚡ Intervene`): the spec list is built only from
+`GET /worlds/{id}/capabilities` — an adapter that advertises three interventions gets three
+rows, and nothing else is offered. Each form is generated from the server's `ParamSpecOut`
+(`number`/`integer` with min/max, `enum` with choices, defaults prefilled), takes an optional
+half-open region (or the shift-drag selection, or the whole world), and either the next tick
+boundary or an explicit `scheduled_tick`. Submit is a `POST /worlds/{id}/interventions`; the
+server validates and applies at the tick boundary, the panel polls the record list (pending →
+applied with `applied_tick` and the parameters), the world-screen timeline marks pending ticks
+and checkpoint ticks, and a dashed region outline marks recently applied interventions on the
+world view. The environmental change itself arrives through the stream's terrain/resource deltas
+(`server/streaming.py` `_grid_delta`) — the client never mutates terrain or resources itself.
+
+**Branches screen** (`⑂ Branches`): fork from a checkpoint chosen by tick/label with a branch
+name, policy mode and optional fork-time interventions (each advertised spec, parameters from
+the same generator). The branch tree labels every branch with its origin checkpoint and tick,
+every intervention recorded since fork (type, region, parameters, applied tick), and its policy
+mode. Each branch's own world can be started/paused/stepped. The comparison reads each branch
+**through its own `world_id`** — the server's segment check rejects cross-world branch reads —
+and shows live population, observed living lineages (from the newest stored snapshot, read at
+the adapter's `lineage_id` visual-field index), lineage shares, resource mean per cell with
+stored-history sparklines, and the analytics composite plus every civilization dimension, with
+`unavailable` (and the server's reason where it gives one) instead of a zero. Deletion requires
+typing the branch name; a branch with children needs an explicit force checkbox and the reply's
+orphaned children are reported.
+
+**Replay screen** (`⏵⏵ Replay`): stored `WorldSnapshot` rows (`history/snapshots`, written every
+`telemetry.snapshot_every` ticks) are drawn on a 2D canvas per branch, with an event histogram
+scrubber, checkpoint markers and the event rows at the current tick. Two branches can be shown
+at the same tick or at independent ticks. Snapshots are render views: the screen says so, never
+restores from them, and a branch with no stored snapshots shows `unavailable` with that reason.
+
+Measured on this machine (4 vCPU, 16 GB, no GPU; Chromium with SwiftShader software WebGL,
+1440×900, `mock_jax` 40×40 map, 96 agents, SYNTHETIC):
+
+| measurement | value | command |
+|---|---|---|
+| frame time, p50 / p95, panel closed | 36.3 ms / 41.6 ms | `client/scripts/capture_and32.mjs` |
+| frame time, p50 / p95, panel open | 35.4 ms / 42.7 ms | same |
+| `POST /interventions` (server-side median) | 2.34 ms | `benchmarks/client/setup_and32_world.py` |
+| checkpoint create / fork (server-side median) | 9.6 ms / 56.2 ms | same |
+| `GET /branches` (server-side / browser median) | 1.1 ms / 1.1 ms | same |
+| `GET /history/snapshots` 300 rows (server / browser) | 74.9 ms / 87.0 ms | same |
+| `GET /events` 10k rows (server / browser) | 42.2 ms / 63.5 ms | same |
+| `GET /analytics` one branch (server / browser) | 107.5 ms / 106.8 ms | same |
+| form fill + POST round trip seen by the UI | 258 ms | `capture_and32.mjs` |
+| two-branch comparison (worlds, snapshots, analytics, genealogy) | 811 ms | `capture_and32.mjs` |
+
+Reproduce end to end:
+
+```bash
+cd /workspace/godspeed
+uvicorn server.app:app --port 8000 &                          # GODSPEED_CORS_ORIGINS must include :4173
+.venv/bin/python benchmarks/client/setup_and32_world.py --out /tmp/and32.json
+cd client && pnpm exec vite build && pnpm exec vite preview --port 4173 --strictPort &
+node scripts/capture_and32.mjs --out /tmp/and32_ui.json --renders renders/GODS-13
+```
+
+Screenshots from that run are in `renders/GODS-13/` in the Captain drive (world view,
+interventions panel, pending and applied interventions, branch tree, two-branch comparison,
+replay at the same tick and at independent ticks).
+
+Limitations specific to these screens:
+
+- The fork UI offers `continued_learning` only when the adapter's policy reports
+  `supports_learning`; every adapter today is a fixed policy, and the server answers
+  `policy_mode_unsupported`, so the option is shown disabled with that reason. The branch label
+  still displays whichever mode the branch actually carries.
+- Replay is bounded by what the server stored: a world created without
+  `telemetry.snapshot_every` has events but no snapshots, and the screen says so.
+- Frame times above are software-rendered; they are not representative of GPU hardware.
+
 ## Known limitations
 
 - Software-rendered Chromium on a CPU-only VM caps frame rate well below 60 FPS even for small
   populations; see `client_benchmarks.md`. No representative-GPU measurement has been made.
-- The timeline scrubs only the client's in-memory tick buffer (memory-budgeted, 8–512 frames);
-  server-side replay of a checkpoint into the renderer is not wired (the Timeline screen does
-  create checkpoints, browse branches and compare branch analytics).
+- The world-screen timeline scrubs only the client's in-memory tick buffer (memory-budgeted,
+  8–512 frames) and annotates it with checkpoint and intervention ticks. Replaying across the
+  whole branch uses stored render snapshots on the Replay screen; restoring a checkpoint into the
+  live renderer is a server operation still not exposed as a client control.
 - Population/resource trends are sampled from the stream in the browser (≤1 Hz, 2,400 points);
   they are observed series, not server-computed history. A reload starts a new series.
 - `GET /adapters` does not advertise the mock adapter's full task list (only the default task in

@@ -23,6 +23,14 @@ const COPY: Record<Exclude<Screen, 'world'>, { title: string; body: string }> = 
     title: 'Timeline explorer',
     body: 'Historical events, checkpoints and branch comparison from the server event store.',
   },
+  branches: {
+    title: 'Branches',
+    body: 'Fork worlds from checkpoints, run branches independently and compare their metrics. Branches label their origin checkpoint, policy mode and interventions since fork.',
+  },
+  replay: {
+    title: 'Replay',
+    body: 'Scrub stored events and render snapshots of one branch, or put two branches side by side at the same tick or at their own ticks.',
+  },
   lab: {
     title: 'Research laboratory',
     body: 'Experiment configuration, controls, metric export and reproducible analysis.',

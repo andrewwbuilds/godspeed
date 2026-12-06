@@ -3,7 +3,16 @@ import type { ConnectionInfo, SessionStatus } from '../domain/types';
 import type { Projection } from '../render/camera';
 import type { Lod, LodMode } from '../render/lod';
 
-export type Screen = 'world' | 'dashboard' | 'genealogy' | 'communication' | 'technology' | 'timeline' | 'lab';
+export type Screen =
+  | 'world'
+  | 'dashboard'
+  | 'genealogy'
+  | 'communication'
+  | 'technology'
+  | 'timeline'
+  | 'branches'
+  | 'replay'
+  | 'lab';
 
 export type Selection =
   | { kind: 'agent'; id: number }
@@ -57,6 +66,8 @@ export interface UiState {
   world: WorldSession | null;
   /** Last control/lifecycle rejection, shown until dismissed. */
   controlError: string | null;
+  /** Interventions panel (world screen). Lists only what the adapter advertises. */
+  interventionsOpen: boolean;
   status: SessionStatus | null;
   connection: ConnectionInfo;
   tick: number;
@@ -81,6 +92,7 @@ export const useUi = create<UiState>((set) => ({
   sessionKind: 'none',
   world: null,
   controlError: null,
+  interventionsOpen: false,
   status: null,
   connection: { state: 'idle', attempts: 0, lastSeq: null, detail: '' },
   tick: 0,

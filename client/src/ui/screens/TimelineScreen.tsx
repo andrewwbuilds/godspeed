@@ -139,7 +139,9 @@ export function TimelineScreen() {
       const ids = [cmpA, cmpB].filter(Boolean);
       const rows: CompareRow[] = [];
       for (const b of ids) {
-        const res = await fetchAnalytics<AnalyticsPayload>(api, worldId, 'analytics', b);
+        // A fork lives in its own world, so read it there; cross-world branch reads are rejected.
+        const forkWorld = branches.find((x) => x.branch_id === b)?.world_id ?? worldId;
+        const res = await fetchAnalytics<AnalyticsPayload>(api, forkWorld, 'analytics', b);
         const civ = res.payload?.civilization;
         if (res.status !== 'ok' || !civ) {
           rows.push({ branch: b, label: res.reason ?? 'unavailable', value: null, status: res.status, dims: [], worlds: 0 });

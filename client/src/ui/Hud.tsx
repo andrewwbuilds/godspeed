@@ -17,6 +17,9 @@ export function Hud() {
   const reviewTick = useUi((s) => s.reviewTick);
   const paused = status?.paused ?? false;
   const speed = status?.speed ?? 1;
+  const sessionKind = useUi((s) => s.sessionKind);
+  const interventionsOpen = useUi((s) => s.interventionsOpen);
+  const set = useUi((s) => s.set);
   return (
     <header className="hud panel" aria-label="Simulation controls">
       <div className="hud-brand">
@@ -47,6 +50,17 @@ export function Hud() {
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          className={interventionsOpen ? 'btn btn-primary' : 'btn'}
+          data-testid="btn-intervene"
+          aria-pressed={interventionsOpen}
+          disabled={sessionKind !== 'server'}
+          title={sessionKind === 'server' ? 'Schedule an environmental intervention (server-validated)' : 'Interventions need a server world; the local fixture has no authoritative backend'}
+          onClick={() => set({ interventionsOpen: !interventionsOpen })}
+        >
+          ⚡ Intervene
+        </button>
       </div>
       <dl className="hud-readouts">
         <div>

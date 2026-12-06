@@ -45,6 +45,8 @@ export function ConnectScreen({ onSynthetic, onServerWorld }: Props) {
   const [size, setSize] = useState(32);
   const [seed, setSeed] = useState(1);
   const [rate, setRate] = useState<string>('0');
+  const [keepSnapshots, setKeepSnapshots] = useState(false);
+  const [snapshotEvery, setSnapshotEvery] = useState(25);
   const [name, setName] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +92,7 @@ export function ConnectScreen({ onSynthetic, onServerWorld }: Props) {
         width: size,
         seed,
         tick_rate_hz: Number(rate) === 0 ? null : Number(rate),
+        ...(keepSnapshots ? { telemetry: { movement: 'aggregated' as const, movement_every: 10, snapshot_every: snapshotEvery, flush_rows: 50_000 } } : {}),
         name: name.trim() || null,
       };
       const created = await api.createWorld(body);
@@ -247,6 +250,31 @@ export function ConnectScreen({ onSynthetic, onServerWorld }: Props) {
                       <option value="10">10</option>
                       <option value="30">30</option>
                     </select>
+                  </label>
+                </div>
+                <div className="filter-row">
+                  <label className="check">
+                    <input
+                      data-testid="store-snapshots"
+                      type="checkbox"
+                      checked={keepSnapshots}
+                      disabled={busy}
+                      onChange={(e) => setKeepSnapshots(e.target.checked)}
+                    />
+                    store render snapshots
+                  </label>
+                  <label className="form-row">
+                    <span className="label">every</span>
+                    <input
+                      data-testid="snapshot-every"
+                      type="number"
+                      min={1}
+                      max={100000}
+                      value={snapshotEvery}
+                      disabled={busy || !keepSnapshots}
+                      onChange={(e) => setSnapshotEvery(Math.max(1, Math.round(Number(e.target.value) || 1)))}
+                    />
+                    <span className="fineprint">ticks · enables Replay (snapshots are render views, not checkpoints)</span>
                   </label>
                 </div>
                 <label className="form-row">
