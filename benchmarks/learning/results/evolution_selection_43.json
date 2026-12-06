@@ -1,0 +1,80 @@
+{
+  "criterion": "4.3",
+  "trait": "metabolic_efficiency",
+  "dv": "mean trait over living agents, time-averaged (2000 ticks)",
+  "experimental_unit": "run (seed); per-run value = mean over 4 worlds",
+  "per_run_selection": [
+    1.1556,
+    1.1919,
+    1.1067,
+    1.1269,
+    1.203,
+    1.2028,
+    1.2291,
+    1.2256,
+    1.1184,
+    1.1272
+  ],
+  "per_run_control": [
+    0.9827,
+    1.0509,
+    0.9893,
+    0.9904,
+    1.0123,
+    1.0274,
+    1.0111,
+    1.0007,
+    0.9152,
+    0.9407
+  ],
+  "welch": {
+    "t": 9.092457432243075,
+    "df": 17.524981227575825,
+    "p": 4.74350084526434e-08,
+    "mean_a": 1.1687143832445144,
+    "mean_b": 0.9920619353652,
+    "sd_a": 0.04688334803135584,
+    "sd_b": 0.03970645234392408,
+    "n_a": 10,
+    "n_b": 10,
+    "mean_selection": 1.1687143832445144,
+    "sd_selection": 0.04688334803135584,
+    "mean_control": 0.9920619353652,
+    "sd_control": 0.03970645234392408,
+    "direction": "selection > control",
+    "criterion_met": true
+  },
+  "world": {
+    "energy_decay": 0.0025,
+    "food_energy": 0.25,
+    "reproduce_threshold": 0.7,
+    "reproduce_cost": 0.3,
+    "offspring_energy": 0.3,
+    "initial_agents": 8,
+    "initial_energy": 0.6,
+    "max_energy": 1.0,
+    "num_slots": 16,
+    "max_lineages": 64,
+    "lineage_capacity": 20000
+  },
+  "food": {
+    "food": 22,
+    "spawn_attempts": 2,
+    "spawn_prob": 0.1
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "command": "python -m experiments.learning.evolution_selection --criterion 43 --seeds 0 1 2 3 4 5 6 7 8 9",
+  "wall_s": 46.9,
+  "data_label": "MEASURED on mocks/ M6-style world, not the production simulation"
+}
