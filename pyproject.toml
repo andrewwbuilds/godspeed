@@ -40,6 +40,7 @@ packages = ["contracts", "mocks", "agents", "learning", "experiments", "server",
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests/learning"]
 
 [tool.ruff]
 line-length = 100

@@ -1,0 +1,135 @@
+{
+  "meta": {
+    "command": "python benchmarks/learning/bench_mock_env.py --steps 1024 --repeats 3",
+    "task": "food_collection",
+    "jax": "0.10.2",
+    "devices": [
+      "cpu:0"
+    ],
+    "cpu_count": 4,
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.39",
+    "python": "3.11.17"
+  },
+  "results": [
+    {
+      "W": 1,
+      "A": 8,
+      "mode": "env_only",
+      "steps": 1024,
+      "compile_plus_first_run_s": 2.564,
+      "median_run_s": 0.0386,
+      "world_steps_per_s": 26533.8,
+      "agent_steps_per_s": 212270.1
+    },
+    {
+      "W": 16,
+      "A": 8,
+      "mode": "env_only",
+      "steps": 1024,
+      "compile_plus_first_run_s": 3.696,
+      "median_run_s": 0.4882,
+      "world_steps_per_s": 33559.1,
+      "agent_steps_per_s": 268472.9
+    },
+    {
+      "W": 64,
+      "A": 8,
+      "mode": "env_only",
+      "steps": 1024,
+      "compile_plus_first_run_s": 5.673,
+      "median_run_s": 0.9322,
+      "world_steps_per_s": 70301.4,
+      "agent_steps_per_s": 562410.8
+    },
+    {
+      "W": 1,
+      "A": 32,
+      "mode": "env_only",
+      "steps": 1024,
+      "compile_plus_first_run_s": 3.38,
+      "median_run_s": 0.1043,
+      "world_steps_per_s": 9814.1,
+      "agent_steps_per_s": 314050.8
+    },
+    {
+      "W": 16,
+      "A": 32,
+      "mode": "env_only",
+      "steps": 1024,
+      "compile_plus_first_run_s": 5.001,
+      "median_run_s": 0.8739,
+      "world_steps_per_s": 18747.6,
+      "agent_steps_per_s": 599924.3
+    },
+    {
+      "W": 64,
+      "A": 32,
+      "mode": "env_only",
+      "steps": 1024,
+      "compile_plus_first_run_s": 6.563,
+      "median_run_s": 3.3166,
+      "world_steps_per_s": 19760.3,
+      "agent_steps_per_s": 632329.3
+    },
+    {
+      "W": 1,
+      "A": 8,
+      "mode": "env+random",
+      "steps": 1024,
+      "compile_plus_first_run_s": 2.695,
+      "median_run_s": 0.0734,
+      "world_steps_per_s": 13943.8,
+      "agent_steps_per_s": 111550.7
+    },
+    {
+      "W": 16,
+      "A": 8,
+      "mode": "env+random",
+      "steps": 1024,
+      "compile_plus_first_run_s": 3.795,
+      "median_run_s": 0.5817,
+      "world_steps_per_s": 28166.9,
+      "agent_steps_per_s": 225335.0
+    },
+    {
+      "W": 64,
+      "A": 8,
+      "mode": "env+random",
+      "steps": 1024,
+      "compile_plus_first_run_s": 4.735,
+      "median_run_s": 1.6969,
+      "world_steps_per_s": 38620.9,
+      "agent_steps_per_s": 308967.0
+    },
+    {
+      "W": 1,
+      "A": 32,
+      "mode": "env+random",
+      "steps": 1024,
+      "compile_plus_first_run_s": 2.499,
+      "median_run_s": 0.1349,
+      "world_steps_per_s": 7588.9,
+      "agent_steps_per_s": 242845.4
+    },
+    {
+      "W": 16,
+      "A": 32,
+      "mode": "env+random",
+      "steps": 1024,
+      "compile_plus_first_run_s": 4.758,
+      "median_run_s": 1.2764,
+      "world_steps_per_s": 12835.7,
+      "agent_steps_per_s": 410742.4
+    },
+    {
+      "W": 64,
+      "A": 32,
+      "mode": "env+random",
+      "steps": 1024,
+      "compile_plus_first_run_s": 7.154,
+      "median_run_s": 7.792,
+      "world_steps_per_s": 8410.6,
+      "agent_steps_per_s": 269140.5
+    }
+  ]
+}
