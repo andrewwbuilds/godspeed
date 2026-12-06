@@ -55,9 +55,9 @@ TRANSITIONS: dict[str, tuple[frozenset[RunState], RunState]] = {
     "restore": (frozenset({S.created, S.paused, S.error}), S.restoring),
 }
 INTERVENABLE = frozenset({S.paused, S.running, S.stepping, S.checkpointing})
-SIM_CONFIG_KEYS = ("adapter", "policy", "height", "width", "population", "seed")
+SIM_CONFIG_KEYS = ("adapter", "task", "policy", "height", "width", "population", "seed")
 RECENT_TICKS = 256
-QUERY_COMMANDS = frozenset({"agent"})
+QUERY_COMMANDS = frozenset({"agent", "barrier"})
 
 
 def config_hash(cfg: WorldCreate) -> str:
@@ -134,7 +134,8 @@ class WorldSession:
 
     def _build(self, cfg: WorldCreate) -> tuple[SimulationAdapter, PolicyAdapter, SimCapabilities]:
         try:
-            sim = create_simulation(cfg.adapter, cfg.height, cfg.width, cfg.population)
+            sim = create_simulation(cfg.adapter, cfg.height, cfg.width, cfg.population,
+                                    cfg.task)
             caps = sim.capabilities()
             policy = create_policy(cfg.policy, caps.observation_format)
         except AdapterUnavailable as exc:
@@ -519,6 +520,9 @@ class WorldSession:
         self._store(r0.events, r0.births)
         self._after_reset()
         return {"tick": self.sim.tick}
+
+    def _cmd_barrier(self) -> int:
+        return self.sim.tick
 
     def _cmd_agent(self, agent_id: int) -> tuple[dict[str, Any] | None, int]:
         return self.sim.agent_info(agent_id), self.sim.tick

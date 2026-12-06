@@ -358,6 +358,8 @@ export interface WorldConfigOut {
 export interface WorldCreate {
   name?: string | null;
   adapter?: "fixture" | "mock_jax" | "engine1";
+  /** mock_jax only: Engineer 2 mock task preset (default food_collection) */
+  task?: string | null;
   policy?: string;
   policy_mode?: "frozen" | "continued_learning";
   height?: number;

@@ -16,6 +16,7 @@ from server.adapters.fixture import (
     FixtureSimulation,
 )
 from server.adapters.learning import learning_api_available
+from server.adapters.mock_jax import OBS_FORMAT as MOCK_FORMAT
 
 
 class AdapterUnavailable(Exception):
@@ -28,11 +29,12 @@ SIM_ADAPTERS = ("fixture", "mock_jax", "engine1")
 def mock_jax_available() -> tuple[bool, str]:
     try:
         import mocks
+        from agents import baselines
     except Exception as exc:  # noqa: BLE001
-        return False, f"mocks package not importable ({type(exc).__name__})"
-    if not hasattr(mocks, "make_env") and not hasattr(mocks, "GridWorld"):
+        return False, f"mocks/agents.baselines not importable ({type(exc).__name__}: {exc})"
+    if not hasattr(mocks, "make_env") or not hasattr(baselines, "random_policy"):
         return False, "Engineer 2's JAX mock env has not landed on this branch yet"
-    return False, "Engineer 2's JAX mock env is present but the server adapter is not wired yet"
+    return True, "Engineer 2's pure-JAX mock gridworld (mocks/), SYNTHETIC"
 
 
 def adapter_status() -> dict[str, dict[str, Any]]:
@@ -46,9 +48,17 @@ def adapter_status() -> dict[str, dict[str, Any]]:
     }
 
 
-def create_simulation(adapter: str, height: int, width: int, population: int) -> SimulationAdapter:
+def create_simulation(
+    adapter: str, height: int, width: int, population: int, task: str | None = None
+) -> SimulationAdapter:
+    if adapter != "mock_jax" and task is not None:
+        raise ValueError("task applies only to adapter='mock_jax'")
     if adapter == "fixture":
         return FixtureSimulation(FixtureParams(height=height, width=width, population=population))
+    if adapter == "mock_jax" and mock_jax_available()[0]:
+        from server.adapters.mock_jax import MockJaxSimulation
+
+        return MockJaxSimulation(task or "food_collection", height, width, population)
     status = adapter_status().get(adapter)
     if status is None:
         raise AdapterUnavailable(f"unknown adapter {adapter!r}")
@@ -56,11 +66,15 @@ def create_simulation(adapter: str, height: int, width: int, population: int) ->
 
 
 def create_policy(policy: str, observation_format: str) -> PolicyAdapter:
+    if policy in ("random", "heuristic") and observation_format == MOCK_FORMAT:
+        from server.adapters.mock_jax import MockHeuristicPolicy, MockRandomPolicy
+
+        cls = MockRandomPolicy if policy == "random" else MockHeuristicPolicy
+        return cls(f"agents.baselines.{policy}_policy")
     if policy in ("random", "heuristic"):
         if observation_format != FIXTURE_FORMAT:
             raise AdapterUnavailable(
-                f"baseline {policy!r} for observation format {observation_format!r} "
-                "comes from Engineer 2's agents/baselines, not wired yet"
+                f"no baseline {policy!r} for observation format {observation_format!r}"
             )
         cls = FixtureRandomPolicy if policy == "random" else FixtureHeuristicPolicy
         return cls(f"fixture-{policy}")

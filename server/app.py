@@ -150,8 +150,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/adapters", response_model=AdaptersResponse, tags=["service"])
     async def adapters():
-        return {"adapters": adapter_status(),
-                "capabilities": {"fixture": caps_to_dict(fixture_capabilities())}}
+        status = adapter_status()
+        caps = {"fixture": caps_to_dict(fixture_capabilities())}
+        if status["mock_jax"]["available"]:
+            from server.adapters.mock_jax import mock_capabilities
+
+            caps["mock_jax"] = caps_to_dict(mock_capabilities())
+        return {"adapters": status, "capabilities": caps}
 
     # lifecycle
 
@@ -206,6 +211,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/worlds/{world_id}/pause", response_model=WorldInfo, tags=["lifecycle"])
     async def pause_world(s: W):
         s.pause()
+        await wait(s.submit("barrier"))
         return world_info(s)
 
     @app.post("/worlds/{world_id}/step", response_model=WorldInfo, tags=["lifecycle"])

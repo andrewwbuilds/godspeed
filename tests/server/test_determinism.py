@@ -28,12 +28,12 @@ def test_same_seed_same_world(client):
 def test_tick_rate_does_not_change_trajectory(client):
     a = make_world(client, seed=9, tick_rate_hz=None)["world_id"]
     b = make_world(client, seed=9, tick_rate_hz=500)["world_id"]
-    client.post(f"/worlds/{a}/step", json={"ticks": 40})
     client.post(f"/worlds/{b}/start")
     wait_until(lambda: client.get(f"/worlds/{b}").json()["tick"] >= 20)
     client.post(f"/worlds/{b}/pause")
     t = client.get(f"/worlds/{b}").json()["tick"]
-    client.post(f"/worlds/{b}/step", json={"ticks": 40 - t})
+    client.post(f"/worlds/{b}/step", json={"ticks": 10})
+    client.post(f"/worlds/{a}/step", json={"ticks": t + 10})
     assert _state(client, a) == _state(client, b)
 
 

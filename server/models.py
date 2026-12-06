@@ -45,6 +45,10 @@ class TelemetryConfig(Strict):
 class WorldCreate(Strict):
     name: str | None = Field(None, max_length=200)
     adapter: Literal["fixture", "mock_jax", "engine1"] = "fixture"
+    task: str | None = Field(
+        None, pattern=r"^[a-z_]{1,64}$",
+        description="mock_jax only: Engineer 2 mock task preset (default food_collection)",
+    )
     policy: str = Field("random", pattern=r"^(random|heuristic|checkpoint:[\w./:-]{1,200})$")
     policy_mode: Literal["frozen", "continued_learning"] = "frozen"
     height: int = Field(64, ge=8, le=1024)
@@ -310,7 +314,7 @@ class ArmSpec(Strict):
     @classmethod
     def _allowed(cls, v: dict[str, ScalarParam]) -> dict[str, ScalarParam]:
         allowed = {"height", "width", "population", "policy", "tick_rate_hz", "policy_mode",
-                   "adapter"}
+                   "adapter", "task"}
         bad = set(v) - allowed
         if bad:
             raise ValueError(f"unsupported override keys: {sorted(bad)}")

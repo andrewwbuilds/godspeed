@@ -2079,6 +2079,19 @@
             "title": "Seed",
             "type": "integer"
           },
+          "task": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z_]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "mock_jax only: Engineer 2 mock task preset (default food_collection)",
+            "title": "Task"
+          },
           "telemetry": {
             "$ref": "#/components/schemas/TelemetryConfig"
           },

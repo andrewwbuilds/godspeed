@@ -26,7 +26,7 @@ def test_malformed_json(client):
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize("adapter", ["engine1", "mock_jax"])
+@pytest.mark.parametrize("adapter", ["engine1"])
 def test_unavailable_adapters(client, adapter):
     r = client.post("/worlds", json={"adapter": adapter})
     assert r.status_code == 422

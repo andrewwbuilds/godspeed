@@ -119,7 +119,8 @@ stateDiagram-v2
 ```
 
 Any other transition is `409 invalid_state_transition` with `details.allowed_from`. Pause takes
-effect at the next tick boundary. `POST /worlds` with `"initialize": true` runs init before
+effect at the next tick boundary and responds once the in-flight tick has finished, so the
+returned tick is final. `POST /worlds` with `"initialize": true` runs init before
 responding; `POST /worlds/{id}/init?wait=false` returns `202` while initializing.
 
 ## Errors
