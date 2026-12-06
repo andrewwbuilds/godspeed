@@ -82,6 +82,25 @@ test.describe('world view (synthetic fixture)', () => {
 });
 
 test.describe('camera', () => {
+  test('relief uses the current world and opens a tile in the inspector', async ({ page }) => {
+    await openWorld(page, '?map=64&agents=0&paused=1');
+    await page.getByTestId('proj-relief').click();
+    await expect(page.getByRole('img', { name: '3D terrain relief' })).toBeVisible();
+    await expect(page.getByTestId('hud-lod')).toContainText('relief');
+    await expect(page.getByTestId('data-label')).toContainText('SYNTHETIC / MOCK SESSION');
+
+    await page.getByRole('button', { name: 'Contours', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Contours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('overlay-resource').selectOption('0');
+    await page.mouse.click(700, 445);
+    await expect(page.getByTestId('inspector-region')).toBeVisible();
+
+    await page.getByTestId('proj-iso').click();
+    await expect(page.getByTestId('world-canvas')).toBeVisible();
+    await expect(page.getByTestId('proj-iso')).toHaveAttribute('aria-pressed', 'true');
+    expect(pageErrors(page)).toEqual([]);
+  });
+
   test('wheel zooms at the cursor, drag pans, keyboard and fit work', async ({ page }) => {
     await openWorld(page);
     const cam0 = (await page.evaluate(() => window.__godseed!.camera()))!;

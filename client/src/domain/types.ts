@@ -101,7 +101,7 @@ export interface WorldStatic {
   readonly height: number;
   /** H*W terrain codes, row-major. */
   readonly terrain: Uint8Array;
-  /** H*W elevation in [0, 1] when the source provides it (fixture extension), else null. */
+  /** H*W elevation in [0, 1] when the source provides it, else null. */
   readonly elevation: Float32Array | null;
   readonly resourceTypes: readonly string[];
   readonly inventoryTypes: readonly string[];
