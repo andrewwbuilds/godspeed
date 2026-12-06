@@ -269,4 +269,42 @@ affordable). Minimum detectable effect at n = 6, two-sided alpha 0.05, 80% power
 the Holm correction over five contrasts (alpha 0.01): d = 1.97. H2.5 cross-play is deferred for
 the same budget reason and is stated as deferred, not as a null result.
 
-Numbers: §7.6 and `benchmarks/learning/results/exp2_survival/analysis.md`.
+### 7.6 Measured results on the validated preset (n = 3 per arm)
+
+| arm | food/listener/tick [95% CI] | lifetime | CIC nats [ceiling] | I(m;x_priv) | emit rate | delivery rate |
+|---|---|---|---|---|---|---|
+| (i) no_comm | 0.0917 [0.0713, 0.1121] | 113.2 | 0 [-0] | 0 | 0.0000 | 0.0000 |
+| (ii) random_messages | 0.0769 [0.0532, 0.1007] | 105.7 | 1.8e-05 [0.103] | 0.0029 | 0.0058 | 0.0166 |
+| (iii) learned_ff | 0.0806 [0.0695, 0.0918] | 101.8 | 1.3e-05 [0.132] | 0.0036 | 0.0088 | 0.0254 |
+| (iv) learned_recurrent | 0.0944 [0.0683, 0.1205] | 106.6 | 7.8e-06 [0.086] | 0.0029 | 0.0084 | 0.0233 |
+| (v) oracle_messages (PRIVILEGED) | 0.6091 [0.5600, 0.6582] | 128.0 | 5.4e-05 [1.04] | 0.0026 | 0.0680 | 0.6076 |
+| (vi) frozen_symbol_head | 0.0928 [0.0897, 0.0959] | 107.6 | 1.2e-05 [0.183] | 0.0038 | 0.1047 | 0.2724 |
+
+Interventions on (iv) (intact 0.0944): removal, shuffle, substitution and delays 1/2/4/8 all stay
+within 0.0004 food/listener/tick of intact. Contrasts (Holm): H2.1 (iv vs i) +0.0027, p_holm 1.00;
+H2.2 intact-minus-removal +0.0000, p_holm 1.00; H2.3 CIC -0.00003, p_holm 0.25; H2.4 I(m;x_private)
+-0.004, p_holm 0.66. H2.5 deferred.
+
+What the redesigned preset shows:
+
+1. **The environment now pays for information**: the privileged oracle is at 0.609 vs 0.092 for
+   no-comm (gate g = 26.4), and the oracle's listeners live the full 128 ticks.
+2. **No learned arm uses the channel.** All four learned/control arms sit at 0.077-0.094 — inside
+   the no-comm interval — with CIC of 1e-5 nats against ceilings of 0.08-0.18. Listeners do not
+   respond to symbols, so the interventions on (iv) change nothing.
+3. **The artifact control is visibly an artifact.** The frozen-symbol-head arm emits 12x more
+   than the trained arms (10.5% of ticks vs 0.8%) because its head is never shaped by the task,
+   and its speaker entropy is the highest (H(m) = 0.83 nats). Its delivery rate (0.27) is
+   therefore far above the learned arms (0.02-0.03) while its task performance and CIC are the
+   same as no-comm: speaker-side activity with zero listening, exactly the confound Lowe et al.
+   warn about. Reporting delivery-rate or speaker entropy alone would have "detected signalling"
+   here; the causal measures do not.
+4. **Why learned arms stay silent here too**: speakers are immobile and gain nothing from being
+   heard (independent survival rewards, no kin structure, and a shared policy does not make the
+   speaker's own advantage depend on the listener's success), so emission stays near its energy
+   cost. This is the same qualitative conclusion as §6, now on a preset where the information is
+   demonstrably worth having — silence is a property of the incentive structure, not of the
+   task's payoff for information.
+
+Caveats: n = 3 per arm (MDE d = 1.62 at alpha 0.05, 1.97 with Holm), one preset, one model size,
+mock task only. Nothing here is called language; no candidate protocol was observed.
