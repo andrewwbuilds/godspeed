@@ -223,3 +223,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Experiment-1 checkpoints are regenerable; keep them out of git
+benchmarks/learning/results/exp1/checkpoints/
