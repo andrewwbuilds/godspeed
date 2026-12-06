@@ -146,9 +146,21 @@ def mi_permutation_test(x, y, n_perm: int, rng: np.random.Generator, strata=None
     xi, kx = encode(x)
     yi, ky = encode(y)
     obs = float(_mi_from_codes(xi * ky + yi, kx, ky)[0])
-    perm = permutation_indices(xi.size, n_perm, rng, strata)
-    null = _mi_from_codes(xi[perm] * ky + yi[None, :], kx, ky)
+    null = np.concatenate(
+        [
+            _mi_from_codes(
+                xi[permutation_indices(xi.size, m, rng, strata)] * ky + yi[None, :], kx, ky
+            )
+            for m in _chunks(n_perm, xi.size)
+        ]
+    )
     return obs, null, permutation_pvalue(obs, null)
+
+
+def _chunks(n_perm: int, n: int, budget: int = 2**22) -> list[int]:
+    """Split ``n_perm`` permutations into chunks of at most ``budget`` elements each."""
+    per = max(1, budget // max(1, n))
+    return [min(per, n_perm - i) for i in range(0, n_perm, per)]
 
 
 def cmi_permutation_test(x, y, z, n_perm: int, rng: np.random.Generator):
@@ -158,8 +170,12 @@ def cmi_permutation_test(x, y, z, n_perm: int, rng: np.random.Generator):
     yi, ky = encode(y)
     zi, kz = encode(z)
     obs = float(_cmi_from_codes(xi, yi, zi, kx, ky, kz)[0])
-    perm = permutation_indices(xi.size, n_perm, rng, zi)
-    null = _cmi_from_codes(xi[perm], yi, zi, kx, ky, kz)
+    null = np.concatenate(
+        [
+            _cmi_from_codes(xi[permutation_indices(xi.size, m, rng, zi)], yi, zi, kx, ky, kz)
+            for m in _chunks(n_perm, xi.size)
+        ]
+    )
     return obs, null, permutation_pvalue(obs, null)
 
 
