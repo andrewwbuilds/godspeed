@@ -1,0 +1,7 @@
+# Resources concentrated in harsh (cold, high, far) regions.
+height: 64
+width: 64
+max_agents: 128
+initial_agents: 32
+resource_mode: adversarial
+hazard_spawn_prob: 0.005
