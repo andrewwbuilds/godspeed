@@ -402,3 +402,130 @@ round-trip through Orbax with a JSON sidecar of the static configuration (regime
 family mode, sizes, trait table), and `load_coordinator` rebuilds the coordinator from that JSON. A
 restored state continues bit-identically to the uninterrupted one, with or without an `extra`
 subtree, and the transitions are jit-compatible.
+
+## Experiment 1: evolution-only arm with the production controller
+
+`experiments/exp1/evolution_arm.py` evolves the production recurrent actor-critic
+(`agents.config.SMALL`, 114,544 parameters) end to end with OpenES and with a truncation GA. No
+gradient is ever computed: the strategies search the flattened parameter vector and each candidate is
+scored by rolling the environment out.
+
+Budget matching (plan §0, "arms are compared at equal environment agent-steps"): GODS-4's PPO arms
+report `slot_steps_per_run = 655360` (`40 updates x 128 rollout ticks x 16 worlds x 8 slots`, in
+`experiments/results/survival_food_collection.json`). The evolution arms spend exactly the same:
+
+```
+pop_size x generations x worlds_per_candidate x horizon x num_slots
+   16    x     40     x          4           x   32    x     8      = 655,360
+```
+
+So each candidate policy is scored on 4 worlds x 32 ticks and the whole search sees 640 candidates per
+run — a deliberately small number of candidates, because the budget has to go into environment steps.
+
+```bash
+python -m experiments.exp1.evolution_arm --seeds 0 1 2 3 4 5 6 7 8 9
+```
+
+Evaluation (plan §1): the evolved parameters are frozen, then `learning.eval_export.evaluate_run`
+runs 32 episodes of 256 ticks on held-out worlds (env seeds `5000 + 1000*run + episode`, never used in
+training). One row per agent-episode goes to
+`experiments/exp1/runs/arm=<arm>/run_id=<run>/eval_episode_held_out.parquet` (the exp1 column set) and
+`run_manifest.parquet`; the summary is `experiments/results/exp1_evolution.json`.
+
+| arm | food/slot (mean +- 95% CI over 10 runs) | mean lifespan (ticks) |
+|---|---|---|
+| OpenES (sigma 0.05, lr 0.02) | 4.57 +- 1.53 | 146.5 +- 21.7 |
+| TruncationGA (2 elites, sigma 0.05) | 2.89 +- 1.01 | 119.7 +- 17.7 |
+| no evolution (same architecture, random init) | 1.98 +- 0.21 | 108.8 +- 4.8 |
+
+At this budget evolution beats the unevolved controller (about 2.3x food/slot for OpenES) but is far
+behind the PPO arms trained at the same 655,360 slot-steps (30.8 +- 2.3 recurrent PPO; 31.8 +- 0.6
+feedforward PPO, from `experiments/results/survival_food_collection.json`). That gap is the honest
+result: 640 candidate evaluations cannot compete with ~5,000 gradient steps over 114K parameters. The
+comparison says nothing about evolution's ceiling at a larger candidate budget.
+
+## Experiment 1: policy-assignment arm (shared vs per-lineage vs independent)
+
+`experiments/exp1/policy_families.py`. M1 has no reproduction, so "lineage" here is founder identity:
+`family` gives slots 0-7 two policies (slot mod 2), `independent` gives every slot its own, `shared`
+gives all slots one. Equal budget across arms: 20 updates x 128 ticks x 16 worlds x 8 slots =
+327,680 slot-steps per run (half the PPO arms' budget, for wall-clock), 5 seeds, the same frozen
+held-out protocol (32 episodes x 256 ticks, env seeds 5000+).
+
+```bash
+python -m experiments.exp1.policy_families --seeds 0 1 2 3 4 --updates 20 --family-policies 2
+```
+
+| mode | policies | food/slot (mean +- 95% CI over 5 runs) | mean lifespan (ticks) |
+|---|---|---|---|
+| shared | 1 | 21.88 +- 3.84 | 254.1 +- 2.4 |
+| family | 2 | 18.19 +- 1.81 | 250.9 +- 3.0 |
+| independent | 8 | 10.72 +- 1.17 | 218.7 +- 9.0 |
+
+Splitting one budgeted policy across more parameter sets hurts at fixed agent-steps, monotonically in
+the number of policies: 1 policy reaches about twice the food intake of 8. The mechanism is sample
+efficiency (each policy sees fewer updates and fewer agent-steps), not a defect of the agents; it also
+means an experiment that assigns one policy per agent must pay for it in agent-steps, and so must a
+hybrid loop that wants per-agent learning.
+
+## Hybrid RL + evolution (`learning/evolution/hybrid.py`)
+
+Within-lifetime learning and between-generation inheritance in one loop: `rollout_len` ticks of
+recurrent PPO per generation with independent per-slot policies (each agent updates only its own
+parameters), then one generation boundary where the energy ledger, the M6-style death rule and
+reproduction run, and `inherit` decides what the newborn's weights start from. The trait acts on the
+energy ledger, so survival and reproduction depend on it, and the regimes differ only in what the
+*policy* inherits:
+
+* Darwinian: the parent's birth params (its genome), mutated;
+* Lamarckian: the parent's current learned params (after its last PPO update), mutated;
+* cultural-control: an independent fresh init — nothing is copied from the parent.
+
+`HybridConfig.validate` requires `num_worlds == 1` (the engine shares `params[policy_index]` across
+worlds, so a multi-world hybrid would let one world's births overwrite another's weights), independent
+policies, and refuses cultural control with anything but per-agent weights.
+
+```bash
+python -m experiments.exp2.hybrid_inheritance --seeds 0 1 2 3 4 --generations 40
+```
+
+40 generations of 64 ticks, 5 seeds per regime, one world per seed; results in
+`benchmarks/learning/results/hybrid_inheritance.parquet` (per run) and
+`hybrid_inheritance_trace.parquet` (per generation).
+
+| regime | trait (time-avg) | trait var | births | deaths | alive at end | extinct | policy divergence, first -> last | newborn vs parent birth params | vs parent learned params |
+|---|---|---|---|---|---|---|---|---|---|
+| darwinian | 1.030 +- 0.158 | 0.032 +- 0.017 | 13.6 | 10.6 | 7.0 +- 2.0 | 0/5 | 52.6 -> 22.8 | 6.77 +- 0.00 | 6.83 +- 0.02 |
+| lamarckian | 1.030 +- 0.135 | 0.035 +- 0.028 | 14.2 | 12.2 | 6.0 +- 3.0 | 1/5 | 52.6 -> 18.2 | 6.82 +- 0.02 | 6.77 +- 0.00 |
+| cultural_control | 0.943 +- 0.119 | 0.034 +- 0.025 | 12.6 | 9.0 | 7.6 +- 0.5 | 0/5 | 56.1 -> 56.2 | 56.17 +- 0.02 | 56.17 +- 0.02 |
+
+What the runs support:
+
+- The weight-level signature is exactly as specified. A Darwinian newborn sits 6.77 (the mutation
+  scale) from the parent's *birth* params; a Lamarckian newborn sits 6.77 from the parent's *learned*
+  params; cultural-control newborns sit 56 from both, i.e. an independent draw at the init scale.
+- Inheritance changes the **distribution of learned policies within a generation**: with either weight
+  inheritance the population's mean pairwise parameter distance falls from 52.6 to about 20 (clonal
+  lineages), while cultural control stays at 56 (every newborn is a fresh draw, so only the
+  within-lifetime PPO makes relatives similar). That is the clearest measured regime effect here.
+- Trait and survivorship differences between regimes are inside one SD and no regime criterion was
+  pre-registered: **no regime advantage is claimed.**
+- Darwinian and Lamarckian are nearly equivalent at this scale because a parent's PPO drift within its
+  lifetime is small next to the mutation scale (learned-vs-birth distance 6.83 vs 6.77 over a whole
+  param vector). Making the learned component matter needs much longer lifetimes or higher learning
+  rates; that is a design variable, not a result.
+- Learning is weak in this loop (PPO KL about 1e-3 per update, ~40 updates per agent): food intake per
+  generation is 8-11 units for 8 slots, and the trait is under selection (it drifts to ~1.03-1.11 from
+  a 1.0 initial mean) but the population barely turns over (about 10 deaths in 40 generations), so
+  selection pressure is mild. This is an exploratory comparison of mechanisms, not a demonstration of
+  cumulative evolution.
+
+## Composed checkpoint (`learning/evolution/compose.py`)
+
+`compose(training_state, coordinator_state, extra)` joins the PPO half (params, optimizer state,
+recurrent memory, policy ids, agent ids, counters, RNG) and the evolutionary half (genomes, lineages,
+families, pending inheritance, RNG, tick) into one `HybridState` pytree. `save_all` writes it with
+Orbax plus a JSON sidecar of the training config and the static evolutionary config; `load_all`
+restores against a template and the result is bit-identical on CPU (`tree_allclose`). `compose`
+rejects mismatched world or slot counts, so a hybrid cannot silently restore halves that do not belong
+to the same population.

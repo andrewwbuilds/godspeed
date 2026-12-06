@@ -173,7 +173,9 @@ def build_env(
         initial_energy=1.0,
         max_energy=1.0,
         energy_decay=0.0,
-        food_energy=0.0,
+        # The mock's own energy ledger is inert here (this module owns death and reproduction);
+        # it stays nonzero only so the observation channel energy_delta/food_energy is finite.
+        food_energy=1e-6,
         reproduce_threshold=2.0,
         reproduce_cost=0.0,
         initial_food=food,
