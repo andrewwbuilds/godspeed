@@ -1,0 +1,6 @@
+height: 256
+width: 256
+max_agents: 256
+initial_agents: 64
+max_objects: 1024
+resource_mode: clustered

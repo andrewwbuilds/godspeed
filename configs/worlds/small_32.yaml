@@ -1,0 +1,7 @@
+# Fast development world.
+height: 32
+width: 32
+max_agents: 64
+initial_agents: 16
+max_objects: 64
+resource_mode: clustered

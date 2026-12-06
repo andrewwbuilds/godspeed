@@ -1,0 +1,7 @@
+# Default GODSEED world: 128x128, 64 founders, up to 256 agents.
+height: 128
+width: 128
+max_agents: 256
+initial_agents: 64
+max_objects: 512
+resource_mode: clustered

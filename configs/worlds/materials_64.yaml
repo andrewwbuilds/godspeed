@@ -1,0 +1,7 @@
+# Many loose material objects at reset for construction/tool experiments.
+height: 64
+width: 64
+max_agents: 128
+initial_agents: 32
+max_objects: 256
+initial_object_fraction: 0.5
