@@ -116,3 +116,44 @@ def test_parquet_roundtrip_carries_schema_and_labels(tmp_path):
         write_table([manifest], str(tmp_path / "run_manifest.parquet"), RUN_MANIFEST_SCHEMA)
     )
     assert m.num_rows == 1 and m.column("env_seeds_train").to_pylist() == [[5001]]
+
+
+def test_audit_rows_and_run_metrics():
+    from learning.audit import episode_audit, summarize_audit
+    from learning.metrics import km_rmst, run_metrics
+
+    env, ep = _rollout(jax.random.PRNGKey(5002), _random)
+    rows = agent_episode_rows(
+        ep,
+        run_id="a_random-1000",
+        arm="a_random",
+        eval_distribution="train",
+        episode_index=0,
+        env_seed=5002,
+        horizon=HORIZON,
+        mode="sampled",
+    )
+    audit = episode_audit(rows, ep["trace"], 0, "a_random-1000", "a_random", "train", "a_random")
+    assert audit["energy_ledger_error"] < 1e-4
+    assert 0.0 <= audit["noop_fraction"] <= 1.0
+    assert isinstance(audit["action_ngram_top10"], str) and audit["action_ngram_top10"].startswith(
+        "["
+    )
+    s = summarize_audit([audit])
+    assert s["energy_ledger_closed"] is True and s["episodes"] == 1
+
+    m = run_metrics(rows, HORIZON)
+    assert set(m) == {
+        "lifespan_mean_ticks",
+        "lifespan_rmst_ticks",
+        "lifespan_censoring_fraction",
+        "energy_efficiency",
+        "food_per_tick_alive",
+        "population_integral",
+        "reproductive_success",
+        "eval_episodes_n",
+    }
+    assert m["lifespan_mean_ticks"] <= HORIZON and 0.0 <= m["population_integral"] <= 1.0
+    assert km_rmst([10, 10, 10], [True] * 3, 10) == 10.0
+    assert km_rmst([4, 4, 4], [False] * 3, 10) == 4.0
+    assert abs(km_rmst([2, 2, 8, 8], [False, False, True, True], 10) - 6.0) < 1e-9

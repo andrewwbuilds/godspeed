@@ -137,6 +137,7 @@ def _run_episode_jax(env, policy_fn, key: jax.Array, horizon: int, hidden: int):
     def body(carry, k):
         state, obs, info, mem, acc, seg = carry
         t = seg["tick"]
+        trace = seg["trace"]
         k_act, k_env = jax.random.split(k)
         action, mem = policy_fn(k_act, obs, info, state, mem)
         nstate, nobs, ninfo = env.step(state, action, k_env)
@@ -189,6 +190,15 @@ def _run_episode_jax(env, policy_fn, key: jax.Array, horizon: int, hidden: int):
             "count": seg["count"] + done.astype(jnp.int32),
             "seg_birth": jnp.where(done, t + 1, seg["seg_birth"]),
             "tick": t + 1,
+            "trace": {
+                "action_type": trace["action_type"]
+                .at[t]
+                .set(jnp.where(valid, action.action_type, -1)),
+                "inventory": trace["inventory"]
+                .at[t]
+                .set(jnp.where(valid, jnp.sum(obs.inventory, axis=-1), -1.0)),
+                "segment": trace["segment"].at[t].set(jnp.where(valid, seg["count"], -1)),
+            },
         }
         reset = {k: jnp.where(done, 0.0, live[k]) for k in fields}
         reset["start_energy"] = jnp.where(done, -1.0, live["start_energy"])
@@ -207,6 +217,11 @@ def _run_episode_jax(env, policy_fn, key: jax.Array, horizon: int, hidden: int):
         "count": jnp.zeros(A, jnp.int32),
         "seg_birth": jnp.zeros(A, jnp.int32),
         "tick": jnp.zeros((), jnp.int32),
+        "trace": {
+            "action_type": jnp.full((horizon, A), -1, jnp.int32),
+            "inventory": jnp.full((horizon, A), -1.0, jnp.float32),
+            "segment": jnp.full((horizon, A), -1, jnp.int32),
+        },
     }
     mem = jnp.zeros((A, hidden), jnp.float32)
     (_, _, info_T, _, acc, seg) = jax.lax.scan(
@@ -227,6 +242,7 @@ def _run_episode_jax(env, policy_fn, key: jax.Array, horizon: int, hidden: int):
         "birth_tick": birth,
         "count": seg["count"] + still.astype(jnp.int32),
         "slots": jnp.arange(A),
+        "trace": seg["trace"],
     }
 
 
