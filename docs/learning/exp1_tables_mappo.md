@@ -66,3 +66,16 @@ unavailable: need at least 2 runs per arm
 
 unavailable: no gamma-sweep runs exported
 
+
+## Provenance note: the five `d_gru_ppo` / `food_collection` cells
+
+The MAPPO contrast above was computed on a 20-cell tree (5 seeds × 2 arms × 2 tasks). The five
+`d_gru_ppo-food_collection-s100[0-4]` cells were trained with `--updates 60` (983,040
+agent-steps), while the M1 confirmatory shard uses `--updates 40` (655,360) under the same
+`run_id`. Merging both would overwrite one with the other and silently change a reported budget,
+so those five cells are **not** exported to the shared results tree; the numbers in this table
+for that pair come from the contrast run itself (`experiments/exp1_mappo_contrast.py`,
+regenerable with `--seeds 1000-1004` on a tree that contains them). The `g_mappo` cells and all
+`information_sharing` cells are exported. The `g_mappo` food_collection arm therefore must not be
+compared against the shared tree's 40-update `d_gru_ppo` cells: that pairing would be a budget
+mismatch, not a contrast.
