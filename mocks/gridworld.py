@@ -17,6 +17,7 @@ import dataclasses
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 from flax import struct
 
 from contracts.config import DIRECTION_DELTAS, DIRECTION_NONE, SILENT, ActionType
@@ -350,21 +351,19 @@ class MockGridWorld:
         Returns ``(state, obs, info, final_obs)``. ``final_obs`` is the pre-reset observation
         (bootstrap target for ``truncated`` slots). On a reset, occupant fields of ``info``
         come from the new world (``born`` true for its agents) and transition fields from the
-        finished one, per the contract.
+        finished one, per the contract. The reset runs under ``lax.cond`` so it costs nothing
+        on ticks without a reset; prefer ``step_autoreset_batch`` over ``vmap`` of this method
+        (``vmap`` turns the cond into a select that computes the reset every tick).
         """
         k_step, k_reset = jax.random.split(key)
         s1, o1, i1 = self.step(state, action, k_step)
         done = self.world_done(s1)
-        s0, o0, i0 = self.reset(k_reset)
-        pick = lambda a, b: jax.tree.map(lambda x, y: jnp.where(done, x, y), a, b)  # noqa: E731
-        info = i1.replace(
-            alive=jnp.where(done, i0.alive, i1.alive),
-            agent_id=jnp.where(done, i0.agent_id, i1.agent_id),
-            born=jnp.where(done, i0.born, i1.born),
-            energy=jnp.where(done, i0.energy, i1.energy),
-            age=jnp.where(done, i0.age, i1.age),
+        s, o, i = jax.lax.cond(
+            done,
+            lambda: _merge_reset(jnp.bool_(True), (s1, o1, i1), self.reset(k_reset)),
+            lambda: (s1, o1, i1),
         )
-        return pick(s0, s1), pick(o0, o1), info, o1
+        return s, o, i, o1
 
     def reset_batch(self, key: jax.Array, num_worlds: int):
         return jax.vmap(self.reset)(jax.random.split(key, num_worlds))
@@ -374,8 +373,18 @@ class MockGridWorld:
         return jax.vmap(self.step)(state, action, jax.random.split(key, n))
 
     def step_autoreset_batch(self, state: EnvState, action: AgentAction, key: jax.Array):
+        """Batched ``step_autoreset``; resets are computed only on ticks where any world ends."""
         n = state.tick.shape[0]
-        return jax.vmap(self.step_autoreset)(state, action, jax.random.split(key, n))
+        keys = jax.vmap(jax.random.split)(jax.random.split(key, n))
+        s1, o1, i1 = jax.vmap(self.step)(state, action, keys[:, 0])
+        done = jax.vmap(self.world_done)(s1)
+
+        def do_reset():
+            fresh = jax.vmap(self.reset)(keys[:, 1])
+            return jax.vmap(_merge_reset)(done, (s1, o1, i1), fresh)
+
+        s, o, i = jax.lax.cond(jnp.any(done), do_reset, lambda: (s1, o1, i1))
+        return s, o, i, o1
 
     # ------------------------------------------------------------------ internals
     def _seer_slots(self) -> jax.Array:
@@ -546,7 +555,9 @@ class MockGridWorld:
         od2 = (rr * rr + cc * cc).astype(jnp.float32)
         fw = food_win.reshape(A, G * G)
         ovalid = (fw > 0) & alive[:, None]
-        oidx, valid_o = _nearest(jnp.broadcast_to(od2, (A, G * G)), ovalid, Ko)
+        nr, nc = np.meshgrid(np.arange(G) - R, np.arange(G) - R, indexing="ij")
+        order = np.lexsort((np.arange(G * G), (nr * nr + nc * nc).reshape(-1)))
+        oidx, valid_o = _nearest_static(ovalid, order, Ko)
         oi = jnp.maximum(oidx, 0)
         ofeat = jnp.stack(
             [
@@ -687,6 +698,22 @@ class MockGridWorld:
         )
 
 
+def _merge_reset(done, stepped, fresh):
+    """Select the fresh world where ``done``; occupant info fields from it, transition fields
+    from the finished step."""
+    s1, o1, i1 = stepped
+    s0, o0, i0 = fresh
+    pick = lambda a, b: jax.tree.map(lambda x, y: jnp.where(done, x, y), a, b)  # noqa: E731
+    info = i1.replace(
+        alive=jnp.where(done, i0.alive, i1.alive),
+        agent_id=jnp.where(done, i0.agent_id, i1.agent_id),
+        born=jnp.where(done, i0.born, i1.born),
+        energy=jnp.where(done, i0.energy, i1.energy),
+        age=jnp.where(done, i0.age, i1.age),
+    )
+    return pick(s0, s1), pick(o0, o1), info
+
+
 def oracle_symbol(pos: jax.Array, center: jax.Array) -> jax.Array:
     """PRIVILEGED BASELINE: compass direction (0..7 = N..NW) from pos to center, 8 = on it."""
     d = (center - pos).astype(jnp.float32)
@@ -697,13 +724,39 @@ def oracle_symbol(pos: jax.Array, center: jax.Array) -> jax.Array:
 
 
 def _nearest(d2: jax.Array, valid: jax.Array, k: int) -> tuple[jax.Array, jax.Array]:
-    """Indices of the k nearest valid candidates per row (ties by index), and their validity."""
+    """Indices of the k nearest valid candidates per row (ties by index), and their validity.
+
+    Uses pairwise rank counting instead of top_k/sort (much faster on XLA CPU for small n).
+    """
     n = d2.shape[-1]
     score = jnp.where(valid, d2 * n + jnp.arange(n, dtype=jnp.float32), _BIG)
-    if n < k:
-        score = jnp.pad(score, ((0, 0), (0, k - n)), constant_values=_BIG)
-    neg, idx = jax.lax.top_k(-score, k)
-    ok = -neg < _BIG
+    rank = jnp.sum(score[..., None, :] < score[..., :, None], axis=-1)  # [..., n]
+    return _select_ranked(rank, valid, k)
+
+
+def _nearest_static(valid: jax.Array, order: np.ndarray, k: int) -> tuple[jax.Array, jax.Array]:
+    """Like ``_nearest`` when candidate distances are fixed: ``order`` sorts them statically."""
+    n = order.shape[0]
+    vs = valid[..., order]
+    upper = jnp.asarray(np.triu(np.ones((n, n), np.float32)))
+    rank = (vs.astype(jnp.float32) @ upper).astype(jnp.int32) - 1
+    dest = jnp.where(vs & (rank < k), rank, k)
+    src = jnp.broadcast_to(jnp.asarray(order, jnp.int32), vs.shape)
+
+    def scatter(d, v):
+        return jnp.full(k + 1, -1, jnp.int32).at[d].set(v, mode="drop")[:k]
+
+    flat_d = dest.reshape(-1, n)
+    flat_s = src.reshape(-1, n)
+    idx = jax.vmap(scatter)(flat_d, flat_s).reshape(vs.shape[:-1] + (k,))
+    return idx, idx >= 0
+
+
+def _select_ranked(rank, valid, k):
+    n = rank.shape[-1]
+    hit = valid[..., None, :] & (rank[..., None, :] == jnp.arange(k)[:, None])  # [..., k, n]
+    ok = hit.any(-1)
+    idx = jnp.sum(jnp.where(hit, jnp.arange(n, dtype=jnp.int32), 0), axis=-1)
     return jnp.where(ok, idx, -1).astype(jnp.int32), ok
 
 

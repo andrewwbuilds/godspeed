@@ -4,7 +4,9 @@ Usage: python benchmarks/learning/bench_mock_env.py [--steps 256] [--repeats 3] 
 
 For each W (worlds) x A (agent slots) it times a jitted ``lax.scan`` of ``--steps`` calls to
 ``step_autoreset_batch`` on the food_collection task in two modes:
-- ``env_only``: a fixed action pytree (sampled once by the random policy) is fed every tick;
+- ``env_only``: a fixed action pytree (sampled once by the random policy) is fed every tick
+  (a checksum over every observation tensor is taken each tick so XLA cannot skip building
+  observations);
 - ``env+random``: the uniform-random masked policy samples actions every tick.
 Reports compile time and the median over repeats of world-steps/s and agent-steps/s
 (world-steps x A, counting every slot).
@@ -38,7 +40,13 @@ def bench(W: int, A: int, steps: int, repeats: int, mode: str, seed: int = 0) ->
             ka, ks = jax.random.split(k)
             act = random_policy(ka, obs) if mode == "env+random" else fixed
             state, obs, info, _ = env.step_autoreset_batch(state, act, ks)
-            return (state, obs), info.alive.sum()
+            checksum = (
+                obs.spatial_grid.sum()
+                + obs.nearby_agents.sum()
+                + obs.nearby_objects.sum()
+                + obs.received_signal_features.sum()
+            )
+            return (state, obs), info.alive.sum() + checksum
 
         (state, _), alive = jax.lax.scan(body, (state, obs), jax.random.split(key, steps))
         return alive.sum() + state.tick.sum()
