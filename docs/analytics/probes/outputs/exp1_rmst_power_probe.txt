@@ -1,0 +1,11 @@
+# command: uv run -q --with numpy --with scipy python docs/analytics/probes/exp1_rmst_power_probe.py
+# date: 2026-12-06 (2026-12-06T01:55Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 6 GB
+# wall: 20.1 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+true_rmst_a=92.270 est=92.377 sd=2.489 | true_b=144.393 est=144.072 sd=2.796
+ratio_true=1.5649 ratio_est=1.5596 censored_fraction=0.1769
+coverage_percentile_mean=0.898 coverage_t_mean=0.955 coverage_percentile_diff=0.890
+planted_2x_detected_welch=1000/1000 mwu=1000/1000
+stats_block_s=0.18

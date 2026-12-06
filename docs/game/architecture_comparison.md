@@ -479,7 +479,7 @@ Sources opened (§6): https://pypi.org/project/networkx/ · https://pypi.org/pro
 - graph-tool licence taken from a conda-forge feedstock search snippet; Quack "pre-release/experimental" status taken from a search snippet of the extension README: **[unverified]**.
 - The Canvas 2D probe floor varies (38.8–84.7 ms at 1k) with warm-up length; the mechanism is **[unverified]**.
 - The igraph multilevel slowdown and quality loss at 100k nodes comes from one graph per μ with large time variance (14.8–54 s observed across runs). It needs multiple seeds before it informs a choice.
-- Licence: the repository has no LICENSE file; whether GPL dependencies (igraph, leidenalg) are acceptable is a person's decision.
+- Licence: the repository has no LICENSE file. **Resolved by the Captain on 2026-12-06:** python-igraph (GPL) is acceptable for this open-source project and is used for Leiden and null-model ensembles, but only inside the optional `analytics` extra, imported lazily with a clear error when absent. NetworkX remains the default graph layer, and the BSD-only Louvain fallback stays implemented. `leidenalg` is not needed.
 - Dependency changes implied (not made): `igraph` (+ optionally `leidenalg`), `msgpack`, `duckdb`, `polars`, `fastapi`, `uvicorn` for server/emergence extras, and JS deps `pixi.js`, `zustand`, `@msgpack/msgpack`, `apache-arrow`. Root `pyproject.toml` belongs to the Foundation thread.
 
 ## 9. Probe files

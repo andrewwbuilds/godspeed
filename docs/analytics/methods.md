@@ -992,7 +992,14 @@ URLs opened: https://link.springer.com/article/10.3758/BF03196010 (Reader 2004);
 - **leidenalg**: only if multilayer modularity is adopted.
 - **graph-tool and pynauty**: optional extras, kept out of the default dependency set. graph-tool is conda-only; pynauty is GPL and builds from source.
 
-**Captain decisions.** python-igraph and leidenalg are GPL. Importing them into `emergence/` constrains any future non-GPL distribution of GODSEED. The BSD-only fallback is NetworkX Louvain, about 20× slower at 10k nodes. The CREW stack lists only NetworkX, so adding python-igraph is a new shared-pyproject dependency that needs Foundation/Captain approval.
+**Decision (Captain, 2026-12-06).** Use **python-igraph** for Leiden and for null-model ensembles, as an **optional analytics extra only**: it is GPL, which is acceptable because GODSEED is an open-source, publicly distributed project, and GPL obligations attach to distribution of the combined work, which is already public. Recorded requirements for the implementation:
+
+- `igraph` goes in the `[project.optional-dependencies].analytics` extra, never in the core dependency set, so `pip install godspeed` stays free of GPL code.
+- `emergence/` imports it lazily inside the functions that need it and raises a clear, actionable error when it is missing (naming the extra, e.g. `pip install 'godspeed[analytics]'`), instead of failing at import time or silently falling back to a slower and different algorithm.
+- **NetworkX stays the default graph layer** for construction, small-graph algorithms, edge swaps, assortativity, WL hashing and anything NetworkX does correctly, so results are reproducible with BSD-only dependencies.
+- The BSD-only fallback path (NetworkX Louvain) stays implemented and tested, selected by configuration, so a future non-GPL distribution only loses the Leiden criterion (about 20x slower at 10k nodes), not the analysis.
+- `leidenalg` is not needed: `igraph.community_leiden(objective_function="modularity")` is the measured fast path. It would only be added for multiplex or CPM quality functions.
+- Licence text for both packages goes in the repository's notices when the dependency lands; today the repo still has no LICENSE file, which is a person's call.
 
 URLs opened: https://pypi.org/project/networkx/; https://pypi.org/pypi/networkx/json; https://pypi.org/project/igraph/; https://pypi.org/project/leidenalg/; https://graph-tool.skewed.de/ and https://graph-tool.skewed.de/installation.html; https://pypi.org/project/pynauty/.
 

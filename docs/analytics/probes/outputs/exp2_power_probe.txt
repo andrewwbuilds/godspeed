@@ -1,0 +1,18 @@
+# command: uv run -q --with numpy --with scipy --with statsmodels python docs/analytics/probes/exp2_power_probe.py
+# date: 2026-12-06  machine: nproc=2 mem_g=7
+# SYNTHETIC: all output is synthetic fixture / closed-form; no GODSEED run.
+
+MDE two-sample t, alpha=0.05, power=0.8: {5: 2.024, 10: 1.325, 20: 0.909}
+MDE two-sample t, alpha=0.01, power=0.8: {5: 2.744, 10: 1.686, 20: 1.13}
+share of informative runs, 10 vs 10, baseline 0.05: true share 0.3 -> power 0.0934
+share of informative runs, 10 vs 10, baseline 0.05: true share 0.4 -> power 0.2379
+share of informative runs, 10 vs 10, baseline 0.05: true share 0.5 -> power 0.4314
+share of informative runs, 10 vs 10, baseline 0.05: true share 0.7 -> power 0.8053
+share of informative runs, 10 vs 10, baseline 0.05: true share 0.9 -> power 0.9872
+P(>=7 of 10 | p=0.05) = 8.198e-08
+P(>=7 of 10 | p=0.3) = 0.01059
+P(>=7 of 10 | p=0.5) = 0.1719
+P(>=7 of 10 | p=0.7) = 0.6496
+P(>=7 of 10 | p=0.9) = 0.9872
+permutation p-value floor at B=1000: 0.000999001
+permutation p-value floor at B=10000: 9.999e-05

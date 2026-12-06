@@ -2,6 +2,7 @@
 lineage tracking, policy families, diversity metrics and evolution-only
 optimisers. Generic over any Flax params pytree."""
 
+from learning.evolution.coordinator import CoordinatorState, EvolutionCoordinator, load_coordinator
 from learning.evolution.diversity import (
     diversity_metrics,
     sampled_pairwise_distance,
@@ -67,6 +68,8 @@ from learning.evolution.population import (
     reproduce,
     validate_regime_family,
 )
+from learning.evolution.selection import SelectionConfig as SelectionWorldConfig
+from learning.evolution.stats import t_sf_two_sided, welch_ttest
 from learning.evolution.traits import (
     DEFAULT_TRAIT_TABLE,
     PROVISIONAL_TRAIT_SPECS,
@@ -75,6 +78,12 @@ from learning.evolution.traits import (
 )
 
 __all__ = [
+    "CoordinatorState",
+    "EvolutionCoordinator",
+    "load_coordinator",
+    "SelectionWorldConfig",
+    "t_sf_two_sided",
+    "welch_ttest",
     "AgentPolicy",
     "BirthInfo",
     "BirthRequests",

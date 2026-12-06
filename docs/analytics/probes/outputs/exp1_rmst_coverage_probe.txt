@@ -1,0 +1,8 @@
+# command: uv run -q --with numpy --with scipy python docs/analytics/probes/exp1_rmst_coverage_probe.py
+# date: 2026-12-06 (2026-12-06T01:55Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 6 GB
+# wall: 7.6 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+0.9033 0.9517 1.0
+coverage_percentile_mean=542/600 coverage_t_mean=571/600 planted_2x_detected_welch=600/600

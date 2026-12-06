@@ -1,0 +1,11 @@
+# command: uv run -q --with numpy --with scipy python docs/analytics/probes/exp2_null_calibration_probe.py
+# date: 2026-12-06  machine: nproc=2 mem_g=7
+# SYNTHETIC: two independent Markov chains, every run null by construction; no GODSEED run.
+
+SYNTHETIC | seed=20261211 | E=32 episodes x T=128, B=1000, R=300, persistence stay=0.9, mean run length=10 ticks
+  FPR iid-time=1.000, FPR shift-episode=0.133, FPR shift-run=0.120, FPR block32-order=0.293, FPR block32-boot=0.323, FPR block128-order=0.060, FPR episode=0.060
+SYNTHETIC | seed=20261211 | E=32 episodes x T=128, B=1000, R=300, persistence stay=0.98, mean run length=50 ticks
+  FPR iid-time=1.000, FPR shift-episode=0.480, FPR shift-run=0.430, FPR block32-order=1.000, FPR block32-boot=1.000, FPR block128-order=0.040, FPR episode=0.033
+SYNTHETIC | seed=20261211 | decomposition, stay=0.9, contiguous N=4096, R=200, B=1000
+  observed MI mean=0.1478 sd=0.0171; iid-null mean=0.0158, q95 mean=0.0191; share obs>q95=1.000
+  analytic plug-in bias (r-1)(c-1)/2N with r=17,c=9 = 0.0156 nats; x10 (mean run length) = 0.1562 nats
