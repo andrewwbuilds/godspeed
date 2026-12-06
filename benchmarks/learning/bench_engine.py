@@ -34,16 +34,27 @@ def run_one(hidden: int, slots: int, worlds: int, rollout_len: int, env_name: st
     from learning.ppo import ppo_update
     from learning.rollout import collect_rollout, reset_envs
 
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tests", "learning"))
     env = make_env(env_name, slots)
     cfg = TrainConfig(
         agent=AgentConfig(hidden_size=hidden),
-        ppo=PPOConfig(num_worlds=worlds, num_slots=slots, rollout_len=rollout_len,
-                      seq_len=min(32, rollout_len), num_minibatches=4, num_epochs=4),
+        ppo=PPOConfig(
+            num_worlds=worlds,
+            num_slots=slots,
+            rollout_len=rollout_len,
+            seq_len=min(32, rollout_len),
+            num_minibatches=4,
+            num_epochs=4,
+        ),
     )
     st = initialize_policy(cfg, jax.random.PRNGKey(0))
-    res = {"hidden": hidden, "slots": slots, "worlds": worlds, "rollout_len": rollout_len,
-           "params": param_count(jax.tree.map(lambda x: x[0], st.params)), "env": env_name}
+    res = {
+        "hidden": hidden,
+        "slots": slots,
+        "worlds": worlds,
+        "rollout_len": rollout_len,
+        "params": param_count(jax.tree.map(lambda x: x[0], st.params)),
+        "env": env_name,
+    }
 
     rs = reset_envs(env, jax.random.PRNGKey(1), worlds)
     obs, mem = rs.obs, st.memory
@@ -84,13 +95,15 @@ def run_one(hidden: int, slots: int, worlds: int, rollout_len: int, env_name: st
 
 
 def make_env(name: str, slots: int):
-    if name == "fixture":
-        from learning_testutils import FoodEnvFixture
+    from mocks import make_env as mk
 
-        return FoodEnvFixture(num_slots=slots, size=max(10, int((slots * 4) ** 0.5)))
-    from experiments.envs import make_env as mk
-
-    return mk(name, slots)
+    return mk(
+        name,
+        num_slots=slots,
+        initial_agents=slots,
+        initial_food=min(24, slots + 8),
+        max_food=min(24, slots + 8),
+    )
 
 
 def main() -> None:
@@ -98,20 +111,32 @@ def main() -> None:
     ap.add_argument("--out", default="benchmarks/learning/results_cpu.json")
     ap.add_argument("--worlds", type=int, default=16)
     ap.add_argument("--rollout-len", type=int, default=64)
-    ap.add_argument("--env", default="food")
+    ap.add_argument("--env", default="food_collection")
     ap.add_argument("--hidden", type=int, nargs="*", default=list(GRID_H))
     ap.add_argument("--slots", type=int, nargs="*", default=list(GRID_A))
     ap.add_argument("--one", nargs=2, type=int, help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.one:
-        print(json.dumps(run_one(args.one[0], args.one[1], args.worlds, args.rollout_len,
-                                 args.env)))
+        print(
+            json.dumps(run_one(args.one[0], args.one[1], args.worlds, args.rollout_len, args.env))
+        )
         return
     rows = []
     for a in args.slots:
         for h in args.hidden:
-            cmd = [sys.executable, __file__, "--one", str(h), str(a), "--worlds",
-                   str(args.worlds), "--rollout-len", str(args.rollout_len), "--env", args.env]
+            cmd = [
+                sys.executable,
+                __file__,
+                "--one",
+                str(h),
+                str(a),
+                "--worlds",
+                str(args.worlds),
+                "--rollout-len",
+                str(args.rollout_len),
+                "--env",
+                args.env,
+            ]
             out = subprocess.run(cmd, capture_output=True, text=True, check=True)
             row = json.loads(out.stdout.strip().splitlines()[-1])
             rows.append(row)

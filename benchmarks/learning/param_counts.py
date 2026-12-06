@@ -1,6 +1,6 @@
 """Parameter counts of the actor-critic per configuration (one policy).
 
-    python benchmarks/learning/param_counts.py
+python benchmarks/learning/param_counts.py
 """
 
 from __future__ import annotations
