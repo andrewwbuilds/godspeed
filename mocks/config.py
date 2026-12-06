@@ -51,6 +51,7 @@ class MockEnvConfig:
     patch_rival: bool = True
     patch_duration: int = 0
     oracle_messages: bool = False
+    patch_feed: bool = False
 
     cue_memory: bool = False
     cue_delay: int = 16
@@ -82,6 +83,8 @@ class MockEnvConfig:
             raise ValueError("cue_memory needs at least a 2 x 3 grid")
         if self.info_roles and self.cue_memory:
             raise ValueError("info_roles and cue_memory are separate tasks")
+        if self.patch_feed and not (self.info_roles and not self.patch_rival):
+            raise ValueError("patch_feed is defined for the non-rival information-sharing task")
         if self.inventory_capacity < 1:
             raise ValueError("inventory_capacity must be >= 1")
 

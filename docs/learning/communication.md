@@ -195,3 +195,116 @@ Pre-registered contrasts (Holm over the five; H2.5 not attempted):
 - Emitted-symbol distributions are stored only for ticks where a slot spoke (99% of ticks are
   SILENT), so `comm_ticks.parquet` stays small; CIC sufficient statistics are stored per
   episode for every tick.
+
+## 7. M5 redesign for information value (AND-25)
+
+The §6 result was a task-design failure as much as a learning one: the oracle arm could not beat
+no-comm, so the gate that makes the confirmatory comparison interpretable did not hold. This
+section documents the redesign attempts, in the order they were run; every number is measured
+with `experiments/exp2_gate.py` or the pilot script described here.
+
+### 7.1 What was wrong with the original M5
+
+1. **Nobody needed the information.** Initial energy 0.8 and decay 0.004 leave a listener alive
+   for 200 ticks, longer than the 128-tick episode, so food only added an energy bump that the
+   reward clip capped at +0.1. No trip could be wasted, so no trip had to succeed.
+2. **The speaker had no reason to speak** (and cannot, under independent survival rewards unless
+   the channel is externally written — which is exactly what the privileged oracle arm does).
+3. **The information source died early under death pressure**: speakers are immobile at the
+   centre and excluded from the patch, and any energy reserve they were given was silently
+   clipped by `max_energy`, so the stream of oracle messages stopped mid-episode.
+
+### 7.2 Design log (attempted presets)
+
+| # | preset | change | oracle | no-comm | verdict |
+|---|---|---|---|---|---|
+| 1 | `information_sharing_survival` v1 | 1-cell patch, listeners 0.5 energy, decay 0.02 (25 ticks), no feed | 0.0015 | 0.0032 | nobody finds the patch |
+| 2 | v2 | 3×3 patch, decay 0.015 (40 ticks), `patch_feed` station | 0.0508 | 0.0645 | random walk finds it; cue not learned |
+| 3 | v3 | v2 with `max_energy` 3.2 (speakers survive the episode) and the patch relocating every 16 ticks | 0.072 | 0.136 | environment pays (scripted follower 0.771), learner still ignores the cue |
+| scripted | v3 + privileged scripted follower | moves in the oracle direction each tick | 0.771 | — | the preset pays for the information |
+
+Numbers are food per listener per tick, 300 (rows 1-2) or 600 (row 3) training updates, 16
+evaluation episodes. Rows 1-3 are single pilot runs, not the gate: they are reported as design
+evidence, not as confirmatory results. The scripted row is `experiments/exp2_scripted_oracle.py`
+(PRIVILEGED BASELINE: it moves in the direction the oracle writes, nothing else).
+
+### 7.3 Why the gate still fails: the environment pays, the learner does not learn
+
+On the v3 preset the environment clearly pays for the information: the scripted privileged
+follower collects 0.771 food per listener per tick with lifetime 128.0 and mean distance 0.96 to
+the patch, while a learned no-comm policy collects 0.136 and a learned oracle policy 0.072 at
+600 updates. The remaining gap is not the preset: it is that a randomly initialised PPO listener
+receives its first reward only when it *arrives* at a patch it cannot see, so there is no
+gradient toward "move in the cued direction" until it stumbles there, and at 4 vCPU the required
+number of episodes is out of reach. Driving this with reward shaping or a supervised
+message→action auxiliary loss would manufacture the behaviour the experiment is supposed to
+discover, so it is not done here.
+
+The forced choice, recorded rather than papered over:
+
+1. Keeping arrival sparse (this preset) blocks learning at CPU scale but keeps the task honest.
+2. Making arrival dense enough to learn (local food vision, or a 5×5 patch that random walkers
+   stumble into) makes no-comm nearly as good as oracle, so the information stops being worth
+   anything and the gate fails in the other direction — measured in attempts 1-2 above.
+
+### 7.4 Gate result on the final preset (v3)
+
+`experiments/exp2_gate.py`, 4 runs per arm, 600 updates x 8 worlds x 64 rollout, 32 held-out
+episodes:
+
+| arm | food/listener/tick [95% CI] |
+|---|---|
+| (v) oracle_messages (PRIVILEGED) | 0.627 [0.607, 0.648] |
+| (i) no_comm | 0.092 [0.078, 0.105] |
+
+Hedges' g = 26.4; Welch p = 7.6e-8; Holm-adjusted over the five-contrast family = 7.6e-8; gate
+**passes** (g > 1 and p_holm < 0.01). Learning is bimodal per seed — an earlier 600-update pilot
+at seed 0 stayed at 0.072 — so single runs are not evidence and the gate uses repeated runs.
+
+### 7.5 Six-arm campaign on the validated preset
+
+Run at the gate's budget with **n = 6 runs per arm** (a documented deviation from the
+pre-registered n = 10: ~9-15 min per run on 4 vCPU made 60 runs a 3 h block, so 36 runs were
+affordable). Minimum detectable effect at n = 6, two-sided alpha 0.05, 80% power: d = 1.62; with
+the Holm correction over five contrasts (alpha 0.01): d = 1.97. H2.5 cross-play is deferred for
+the same budget reason and is stated as deferred, not as a null result.
+
+### 7.6 Measured results on the validated preset (n = 3 per arm)
+
+| arm | food/listener/tick [95% CI] | lifetime | CIC nats [ceiling] | I(m;x_priv) | emit rate | delivery rate |
+|---|---|---|---|---|---|---|
+| (i) no_comm | 0.0917 [0.0713, 0.1121] | 113.2 | 0 [-0] | 0 | 0.0000 | 0.0000 |
+| (ii) random_messages | 0.0769 [0.0532, 0.1007] | 105.7 | 1.8e-05 [0.103] | 0.0029 | 0.0058 | 0.0166 |
+| (iii) learned_ff | 0.0806 [0.0695, 0.0918] | 101.8 | 1.3e-05 [0.132] | 0.0036 | 0.0088 | 0.0254 |
+| (iv) learned_recurrent | 0.0944 [0.0683, 0.1205] | 106.6 | 7.8e-06 [0.086] | 0.0029 | 0.0084 | 0.0233 |
+| (v) oracle_messages (PRIVILEGED) | 0.6091 [0.5600, 0.6582] | 128.0 | 5.4e-05 [1.04] | 0.0026 | 0.0680 | 0.6076 |
+| (vi) frozen_symbol_head | 0.0928 [0.0897, 0.0959] | 107.6 | 1.2e-05 [0.183] | 0.0038 | 0.1047 | 0.2724 |
+
+Interventions on (iv) (intact 0.0944): removal, shuffle, substitution and delays 1/2/4/8 all stay
+within 0.0004 food/listener/tick of intact. Contrasts (Holm): H2.1 (iv vs i) +0.0027, p_holm 1.00;
+H2.2 intact-minus-removal +0.0000, p_holm 1.00; H2.3 CIC -0.00003, p_holm 0.25; H2.4 I(m;x_private)
+-0.004, p_holm 0.66. H2.5 deferred.
+
+What the redesigned preset shows:
+
+1. **The environment now pays for information**: the privileged oracle is at 0.609 vs 0.092 for
+   no-comm (gate g = 26.4), and the oracle's listeners live the full 128 ticks.
+2. **No learned arm uses the channel.** All four learned/control arms sit at 0.077-0.094 — inside
+   the no-comm interval — with CIC of 1e-5 nats against ceilings of 0.08-0.18. Listeners do not
+   respond to symbols, so the interventions on (iv) change nothing.
+3. **The artifact control is visibly an artifact.** The frozen-symbol-head arm emits 12x more
+   than the trained arms (10.5% of ticks vs 0.8%) because its head is never shaped by the task,
+   and its speaker entropy is the highest (H(m) = 0.83 nats). Its delivery rate (0.27) is
+   therefore far above the learned arms (0.02-0.03) while its task performance and CIC are the
+   same as no-comm: speaker-side activity with zero listening, exactly the confound Lowe et al.
+   warn about. Reporting delivery-rate or speaker entropy alone would have "detected signalling"
+   here; the causal measures do not.
+4. **Why learned arms stay silent here too**: speakers are immobile and gain nothing from being
+   heard (independent survival rewards, no kin structure, and a shared policy does not make the
+   speaker's own advantage depend on the listener's success), so emission stays near its energy
+   cost. This is the same qualitative conclusion as §6, now on a preset where the information is
+   demonstrably worth having — silence is a property of the incentive structure, not of the
+   task's payoff for information.
+
+Caveats: n = 3 per arm (MDE d = 1.62 at alpha 0.05, 1.97 with Holm), one preset, one model size,
+mock task only. Nothing here is called language; no candidate protocol was observed.

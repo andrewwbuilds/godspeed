@@ -225,6 +225,13 @@ class MockGridWorld:
 
         # energy
         gain = eaten * cfg.food_energy
+        if cfg.patch_feed:
+            # Information-sharing patch as a feeding station: a living agent standing on a
+            # patch cell gains food_energy per tick without an action. The patch itself never
+            # depletes in the non-rival task, so this is a location benefit, not a resource race.
+            fed = (food_here > 0) & alive0
+            gain = gain + fed.astype(jnp.float32) * cfg.food_energy
+            eaten = eaten + fed.astype(jnp.float32)
         if cfg.food_delay > 0:
             arrive = state.pending[:, 0]
             pending = jnp.concatenate(
