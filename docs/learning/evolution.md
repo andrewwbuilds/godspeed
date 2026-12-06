@@ -444,6 +444,53 @@ feedforward PPO, from `experiments/results/survival_food_collection.json`). That
 result: 640 candidate evaluations cannot compete with ~5,000 gradient steps over 114K parameters. The
 comparison says nothing about evolution's ceiling at a larger candidate budget.
 
+### Measured: is 4.57 food/slot a candidate-budget artifact or a ceiling?
+
+640 candidates is very few, so the AND-21 evolution-only number could reflect candidate starvation
+rather than a limit of evolving this network. `experiments/exp1/evolution_budget.py` moves the
+candidate count with the agent-step budget held fixed where it can, and pays for the larger counts
+with more environment steps where it cannot (a candidate needs at least one survival-relevant
+episode; 256 slot-steps is one 32-tick world, the smallest unit used here):
+
+| arm | candidates | slot-steps per candidate | agent-step budget | food/slot (10 runs) | lifespan ticks |
+|---|---|---|---|---|---|
+| c640_p1024 (AND-21 baseline) | 640 | 1,024 | 655,360 | 4.566 +- 1.529 | 146.5 +- 21.7 |
+| c2560_p256 (parity) | 2,560 | 256 | 655,360 | 5.031 +- 1.108 | 155.3 +- 17.2 |
+| c2560_p1024 | 2,560 | 1,024 | 2,621,440 | 7.179 +- 2.012 | 177.3 +- 22.4 |
+| c10240_p256 | 10,240 | 256 | 2,621,440 | 7.350 +- 1.585 | 183.4 +- 19.8 |
+
+```bash
+python -m experiments.exp1.evolution_budget --seeds 0 1 2 3 4 5 6 7 8 9
+```
+
+Paired per-seed contrasts (the same 10 seeds in both arms, so between-seed spread cancels):
+
+| contrast | mean difference | 95% CI | n | budget |
+|---|---|---|---|---|
+| c2560_p256 - c640_p1024 | +0.466 food/slot | +-1.566 | 10 | both 655,360 agent-steps |
+| c10240_p256 - c2560_p256 | +2.318 food/slot | +-1.857 | 10 | 2,621,440 vs 655,360 agent-steps |
+
+Multiple regression over all 40 runs, `food/slot ~ 1 + log2(agent steps) + log2(candidates)`
+(R^2 0.21): each doubling of the agent-step budget is worth +1.074 +- 1.110 food/slot, each doubling
+of the candidate count +0.159 +- 0.785. Between-seed variance is large (sd ~2.5 food/slot), so these
+are wide; the paired contrasts are the sharper statement.
+
+What this says: **4.57 food/slot is not candidate starvation.** Quadrupling the candidate count at a
+fixed agent-step budget moves the mean by half a food unit and the paired per-seed CI covers zero.
+What the score tracks is environment experience: quadrupling agent-steps (with either 4x candidates
+at the same per-candidate evaluation, or 4x candidates at a quarter of the evaluation) lands at 7.2-7.4
+food/slot, and the two 2,621,440-step arms are within 0.2 of each other, so the extra candidates add
+almost nothing once the steps are there. There is also no sign of a hard ceiling in these four points
+— the trend is still upward with steps — but at 4x the AND-21 budget evolution reaches ~7.4 against
+PPO's 30.8 at the smaller budget, so the ceiling, wherever it is, is not close to PPO's performance
+under this budget regime. Only OpenES is swept; the GA was weaker at the baseline budget and is not
+re-run here.
+
+Exports: per-run episodes in the exp1 layout
+(`experiments/exp1/runs/arm=openes_c<N>/run_id=openes-s<S>/eval_episode_held_out.parquet` plus
+`run_id=all/run_manifest.parquet`) and the summary in
+`benchmarks/learning/results/evolution_budget.{json,md,parquet}`.
+
 ## Experiment 1: policy-assignment arm (shared vs per-lineage vs independent)
 
 `experiments/exp1/policy_families.py`. M1 has no reproduction, so "lineage" here is founder identity:
@@ -512,13 +559,80 @@ What the runs support:
   pre-registered: **no regime advantage is claimed.**
 - Darwinian and Lamarckian are nearly equivalent at this scale because a parent's PPO drift within its
   lifetime is small next to the mutation scale (learned-vs-birth distance 6.83 vs 6.77 over a whole
-  param vector). Making the learned component matter needs much longer lifetimes or higher learning
-  rates; that is a design variable, not a result.
+  param vector). The follow-up sweep below measures that ratio directly: longer lifetimes at one
+  update per lifetime do not raise it, a higher learning rate does.
 - Learning is weak in this loop (PPO KL about 1e-3 per update, ~40 updates per agent): food intake per
   generation is 8-11 units for 8 slots, and the trait is under selection (it drifts to ~1.03-1.11 from
   a 1.0 initial mean) but the population barely turns over (about 10 deaths in 40 generations), so
   selection pressure is mild. This is an exploratory comparison of mechanisms, not a demonstration of
   cumulative evolution.
+
+## Stronger within-lifetime learning: where Lamarckian inheritance stops being a no-op
+
+The hybrid runs above found Darwinian and Lamarckian near-equivalent because a parent's lifetime PPO
+drift is small next to the neural mutation scale. `experiments/exp2/hybrid_learning_sweep.py` measures
+that directly: `param_drift` is the mean L2 distance between each living agent's learned parameters and
+the parameters it was born with, and the mutation scale is the realised L2 norm of the heredity noise
+(sigma 0.02 over 114,544 parameters, ~6.77). The sweep moves the two knobs that could raise drift —
+learning rate and lifetime length — with still one PPO update per lifetime, 20 generations, one world
+per run:
+
+```bash
+python -m experiments.exp2.hybrid_learning_sweep --seeds 0 1 2 --generations 20
+python -m experiments.exp2.hybrid_learning_sweep --lrs 0.01 --lifetimes 4 --seeds 0 1 2 3 4 5 6 7 \
+    8 9 10 11 12 13 14 15 --generations 20   # extended cell, resumes the ones already measured
+```
+
+| learning rate | lifetime ticks | drift (Darwinian) | drift / mutation | same ratio, Lamarckian | PPO KL per update | runs per cell |
+|---|---|---|---|---|---|---|
+| 0.0003 | 64 | 0.66 +- 0.08 | 0.10 | 0.09 | 1.4e-03 | 3 |
+| 0.0003 | 128 | 0.66 +- 0.08 | 0.10 | 0.08 | 1.7e-03 | 3 |
+| 0.0003 | 256 | 0.64 +- 0.10 | 0.09 | 0.08 | 1.4e-03 | 3 |
+| 0.003 | 64 | 3.56 +- 0.39 | 0.53 | 0.47 | 1.5e-02 | 3 |
+| 0.003 | 128 | 3.56 +- 0.23 | 0.53 | 0.49 | 1.4e-02 | 3 |
+| 0.003 | 256 | 3.14 +- 0.30 | 0.46 | 0.45 | 1.1e-02 | 3 |
+| 0.01 | 64 | 8.43 +- 2.56 | 1.25 | 1.24 | 4.7e-02 | 3 |
+| 0.01 | 128 | 7.13 +- 3.28 | 1.05 | 0.91 | 3.9e-02 | 3 |
+| 0.01 | 256 | 7.54 +- 3.44 | 1.11 | 0.86 | 3.0e-02 | 16 |
+
+Results in `benchmarks/learning/results/hybrid_learning_sweep.parquet` (per run),
+`hybrid_learning_sweep_trace.parquet` (per generation) and the JSON/MD summaries beside them.
+
+**Learning rate sets the drift; lifetime length at one update per lifetime does not.** Across a 4x
+range of lifetime length (64 to 256 ticks) the drift stays flat within noise at every learning rate;
+across the learning-rate range it rises about 10x, from a ratio of 0.09-0.10 (AND-21's 3e-4) through
+0.45-0.53 (3e-3) to 0.86-1.27 (1e-2). A longer lifetime at a fixed number of updates mainly adds data
+per update, which if anything shrinks the step at a fixed learning rate. So the fair statement is that
+**Lamarckian inheritance is a near no-op below lr ~3e-3 and only reaches the mutation scale at lr
+1e-2**, where the learned component of a lifetime is as large as the heredity noise.
+
+Sanity arm, Lamarckian minus Darwinian, paired by seed:
+
+| cell | n | newborn vs parent *learned* params | learned-policy divergence (last gen) | deaths | alive at end | food/gen |
+|---|---|---|---|---|---|---|
+| pooled | 40 | -3.22 +- 0.84 | +1.07 +- 7.07 | -1.25 +- 2.06 | +0.20 +- 1.30 | +4.01 +- 6.77 |
+| lr0.0003_len64 | 3 | -0.03 +- 0.00 | +5.42 +- 7.61 | +3.67 +- 3.64 | -0.33 +- 1.73 | -0.08 +- 2.12 |
+| lr0.01_len64 | 3 | -5.73 +- 2.23 | +11.66 +- 22.17 | -1.33 +- 5.70 | +2.33 +- 5.58 | +3.47 +- 2.69 |
+| lr0.01_len256 | 16 | -5.34 +- 0.75 | -0.16 +- 15.84 | -2.81 +- 4.21 | +0.50 +- 2.69 | +7.56 +- 16.55 |
+
+- The weight-level effect is exactly where it should be and is well resolved: a Lamarckian newborn
+  starts 3.2 +- 0.8 closer (pooled) — 5.3 +- 0.8 at the strongest setting — to its parent's learned
+  parameters than a Darwinian newborn does. So the mechanism transmits learned weights, and by lr 1e-2
+  it transmits a quantity comparable to the mutation.
+- **No behavioural or survivorship difference is resolved even at that setting.** With 16 seeds at
+  lr 1e-2 / 256 ticks, Lamarckian minus Darwinian is -0.16 +- 15.8 on final within-generation
+  divergence, -2.8 +- 4.2 deaths, +0.5 +- 2.7 agents alive and +7.6 +- 16.6 food per generation.
+  The one apparent survivorship difference at 8 seeds (-7.6 +- 2.9 deaths) did not survive doubling
+  the seeds, so it was noise: it is reported here rather than dropped.
+- Cultural control at the strongest setting has the largest drift (ratio 1.27) because every newborn
+  is a fresh draw that then learns, and its within-generation divergence stays at the init scale
+  (56 -> 48) instead of collapsing to ~22 under weight inheritance.
+
+What this does and does not establish: at these sample sizes the design can resolve a drift/mutation
+ratio crossing 1, a weight-level signature of 3-5 L2 units, and nothing smaller in fitness or
+survivorship. A Lamarckian advantage, if it exists, needs either a much stronger selection pressure
+(the population here turns over a handful of agents per generation) or a pre-registered test with
+more worlds, not a further re-reading of these runs. No regime advantage is claimed.
 
 ## Composed checkpoint (`learning/evolution/compose.py`)
 
