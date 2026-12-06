@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from learning_testutils import random_obs
+from obs_fixtures import random_obs
 
 from agents import distributions as D
 from agents.config import SMALL, AgentConfig

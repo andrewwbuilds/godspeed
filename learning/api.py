@@ -244,7 +244,8 @@ class OnlineLearner:
     """Online learning hook for an externally driven world loop (e.g. Engineer 3's session).
 
     Per tick: ``actions = learner.act(obs, info)``, step the simulation, then
-    ``learner.observe(next_obs, next_info)``. Every ``rollout_len`` ticks one PPO update runs
+    ``learner.observe(next_obs, next_info, final_obs)`` (``final_obs`` from an
+    auto-resetting step). Every ``rollout_len`` ticks one PPO update runs
     with a bootstrap from the latest observation and its metrics are returned. One Python
     call per tick for all worlds and slots (never per agent). ``learning_enabled=False``
     keeps collecting nothing and acts with the current (frozen) parameters.
@@ -263,9 +264,9 @@ class OnlineLearner:
         actions, self.state = self.collector.act(self.state, obs, info, k)
         return actions
 
-    def observe(self, next_obs: Observation, next_info) -> dict | None:
+    def observe(self, next_obs: Observation, next_info, final_obs=None) -> dict | None:
         self.rng, k_obs, k_fin, k_upd = jax.random.split(self.rng, 4)
-        self.state = self.collector.observe(self.state, next_obs, next_info, k_obs)
+        self.state = self.collector.observe(self.state, next_obs, next_info, k_obs, final_obs)
         if not self.learning_enabled:
             self.collector.records.clear()
             return None

@@ -1,16 +1,16 @@
 """Vectorized recurrent rollouts over [W worlds, A slots] (PureJaxRL style).
 
-Environment protocol (one world; vmapped over W here):
+Environment protocol (the mocks/ API, batched over worlds):
 
-    env.reset(key) -> (env_state, Observation[A], StepInfo[A])
-    env.step(key, env_state, AgentAction[A]) -> (env_state, Observation[A], StepInfo[A])
+    env.reset_batch(key, W) -> (env_state, Observation[W, A], StepInfo[W, A])
+    env.step_autoreset_batch(env_state, AgentAction[W, A], key)
+        -> (env_state, obs, info, final_obs)
 
-``step`` must not auto-reset at the time limit: when it reports ``truncated`` the returned
-observation is the final observation, the rollout computes V(final obs) for the bootstrap
-and then resets that world itself. A world is reset when any slot is truncated or when no
-agent is alive (extinction), unless the env defines ``episode_done(env_state, info)``.
-If ``born`` co-occurs with ``truncated`` the final observation is not available; the
-bootstrap is then 0 and counted in ``truncation_without_final_obs``.
+``step_autoreset_batch`` resets a world that hit its time limit (or went extinct) and returns
+the pre-reset ``final_obs``; per the contract, occupant fields of ``info`` then describe the new
+world (``born`` true) and transition fields the finished one. The rollout bootstraps
+``truncated`` slots from V(final_obs) with the agent's own carried memory, and never uses the
+post-reset observation for the previous occupant.
 """
 
 from __future__ import annotations
@@ -48,21 +48,7 @@ def privileged_features(obs: Observation, alive: jax.Array) -> jax.Array:
 
 
 def reset_envs(env, key: jax.Array, num_worlds: int) -> RunnerState:
-    s, o, i = jax.vmap(env.reset)(jax.random.split(key, num_worlds))
-    return RunnerState(s, o, i)
-
-
-def _where_world(done, new, old):
-    def sel(n, o):
-        return jnp.where(done.reshape((-1,) + (1,) * (o.ndim - 1)), n, o)
-
-    return jax.tree.map(sel, new, old)
-
-
-def _episode_done(env, env_state, info: StepInfo) -> jax.Array:
-    if hasattr(env, "episode_done"):
-        return jax.vmap(env.episode_done)(env_state, info)
-    return jnp.any(info.truncated, axis=-1) | ~jnp.any(info.alive, axis=-1)
+    return RunnerState(*env.reset_batch(key, num_worlds))
 
 
 def policy_forward(state: TrainingState, obs, info, memory, key, deterministic=False):
@@ -94,33 +80,30 @@ def _value_only(state: TrainingState, obs, info, memory, key):
 def collect_rollout(
     state: TrainingState, runner: RunnerState, env, key: jax.Array, deterministic: bool = False
 ):
-    """Scan ``rollout_len`` ticks. Returns (state, runner, Trajectory, per-tick stats)."""
+    """Scan ``rollout_len`` ticks. Returns (state, runner, Trajectory, per-tick stats [T, W])."""
     cfg: TrainConfig = state.config
-    W = cfg.ppo.num_worlds
 
     def body(carry, k):
         st, rs = carry
-        k_pol, k_env, k_boot, k_reset = jax.random.split(k, 4)
+        k_pol, k_env, k_boot = jax.random.split(k, 3)
         obs, info = rs.obs, rs.info
         valid = info.alive
         obs_in, priv, mem_new, out = policy_forward(st, obs, info, st.memory, k_pol, deterministic)
-        env_state, nobs, ninfo = jax.vmap(env.step)(
-            jax.random.split(k_env, W), rs.env_state, out.action
+        env_state, nobs, ninfo, final_obs = env.step_autoreset_batch(
+            rs.env_state, out.action, k_env
         )
         terminated = ninfo.terminated & valid
         truncated = ninfo.truncated & valid & ~terminated
         reward = compute_reward(cfg.reward, ninfo, valid, info.energy, cfg.ppo.gamma)
-        can_boot = truncated & ~ninfo.born
+        no_reset = ninfo.replace(born=jnp.zeros_like(ninfo.born), alive=valid & ~terminated)
         boot = jax.lax.cond(
-            jnp.any(can_boot),
-            lambda: _value_only(st.replace(memory=mem_new), nobs, ninfo, mem_new, k_boot),
+            jnp.any(truncated),
+            lambda: _value_only(st, final_obs, no_reset, mem_new, k_boot),
             lambda: jnp.zeros_like(out.value),
         )
-        boot = jnp.where(can_boot, boot, 0.0)
-        done = _episode_done(env, env_state, ninfo)
-        fresh = reset_envs(env, k_reset, W)
-        new_rs = _where_world(done, fresh, RunnerState(env_state, nobs, ninfo))
-        mem_next = jnp.where((terminated | new_rs.info.born)[..., None], 0.0, mem_new)
+        boot = jnp.where(truncated, boot, 0.0)
+        episode_end = env_state.tick < rs.env_state.tick
+        mem_next = jnp.where((terminated | ninfo.born)[..., None], 0.0, mem_new)
         tr = dict(
             obs=obs_in,
             action=out.action,
@@ -139,22 +122,20 @@ def collect_rollout(
         stats = dict(
             alive=jnp.sum(valid, axis=-1),
             deaths=jnp.sum(terminated, axis=-1),
-            births=jnp.sum(ninfo.born & ~done[:, None], axis=-1),
+            births=jnp.sum(ninfo.born & ~episode_end[:, None], axis=-1),
             food=jnp.sum(jnp.where(valid, ninfo.food_consumed, 0.0), axis=-1),
             reward=jnp.sum(reward, axis=-1),
             energy=jnp.sum(jnp.where(valid, info.energy, 0.0), axis=-1),
             lifetime_at_death=jnp.sum(jnp.where(terminated, info.age + 1, 0), axis=-1),
-            episode_end=done,
-            truncation_without_final_obs=jnp.sum(truncated & ninfo.born, axis=-1),
+            episode_end=episode_end,
         )
-        n_valid = jnp.sum(valid).astype(jnp.int32)
         st = st.replace(
             memory=mem_next,
-            agent_id=new_rs.info.agent_id,
-            env_steps=st.env_steps + W,
-            agent_steps=st.agent_steps + n_valid,
+            agent_id=ninfo.agent_id,
+            env_steps=st.env_steps + valid.shape[0],
+            agent_steps=st.agent_steps + jnp.sum(valid).astype(jnp.int32),
         )
-        return (st, new_rs), (tr, stats)
+        return (st, RunnerState(env_state, nobs, ninfo)), (tr, stats)
 
     keys = jax.random.split(key, cfg.ppo.rollout_len)
     (state, runner), (tr, stats) = jax.lax.scan(body, (state, runner), keys)
@@ -174,14 +155,14 @@ _value_only_jit = jax.jit(_value_only)
 
 
 @jax.jit
-def _outcome(state: TrainingState, rec: dict, nobs, ninfo, key):
+def _outcome(state: TrainingState, rec: dict, final_obs, ninfo, key):
     cfg = state.config
     valid = rec["valid"]
     terminated = ninfo.terminated & valid
     truncated = ninfo.truncated & valid & ~terminated
     reward = compute_reward(cfg.reward, ninfo, valid, rec["prev_energy"], cfg.ppo.gamma)
-    can_boot = truncated & ~ninfo.born
-    boot = jnp.where(can_boot, _value_only(state, nobs, ninfo, state.memory, key), 0.0)
+    no_reset = ninfo.replace(born=jnp.zeros_like(ninfo.born), alive=valid & ~terminated)
+    boot = jnp.where(truncated, _value_only(state, final_obs, no_reset, state.memory, key), 0.0)
     memory = jnp.where((terminated | ninfo.born)[..., None], 0.0, state.memory)
     return dict(reward=reward, terminated=terminated, truncated=truncated, bootstrap_value=boot), (
         state.replace(memory=memory, agent_id=ninfo.agent_id)
@@ -217,9 +198,19 @@ class RolloutCollector:
         )
         return out.action, state.replace(memory=mem_new)
 
-    def observe(self, state: TrainingState, next_obs: Observation, next_info: StepInfo, key):
+    def observe(
+        self,
+        state: TrainingState,
+        next_obs: Observation,
+        next_info: StepInfo,
+        key: jax.Array,
+        final_obs: Observation | None = None,
+    ):
+        """``final_obs``: the pre-reset observation when the world was auto-reset this tick
+        (bootstrap target for truncated slots); defaults to ``next_obs``."""
         rec = self._pending
-        outcome, new_state = _outcome(state, rec, next_obs, next_info, key)
+        final = next_obs if final_obs is None else final_obs
+        outcome, new_state = _outcome(state, rec, final, next_info, key)
         rec = {k: v for k, v in rec.items() if k != "prev_energy"}
         self.records.append({**rec, **outcome})
         self._last = (next_obs, next_info)

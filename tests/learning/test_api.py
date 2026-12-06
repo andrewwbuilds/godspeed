@@ -1,7 +1,7 @@
 import jax
 import jax.numpy as jnp
 import numpy as np
-from learning_testutils import FoodEnvFixture, random_obs
+from obs_fixtures import random_obs
 from test_ppo import TINY
 
 from learning import api
@@ -9,6 +9,7 @@ from learning.comm import apply_comm_ablation
 from learning.config import PPOConfig, TrainConfig
 from learning.policy import network
 from learning.train import make_train
+from mocks import make_env
 
 CFG = TrainConfig(
     agent=TINY,
@@ -16,7 +17,7 @@ CFG = TrainConfig(
         num_worlds=4, num_slots=4, rollout_len=16, seq_len=8, num_minibatches=2, num_epochs=2
     ),
 )
-ENV = FoodEnvFixture(num_slots=4, horizon=12, decay=0.15, cfg=TINY)
+ENV = make_env("food_collection", num_slots=4, initial_agents=4, max_steps=12, energy_decay=0.15)
 
 
 def _tree_equal(a, b):
@@ -145,15 +146,13 @@ def test_comm_ablation_modes():
 def test_online_learner_and_offline_training(tmp_path):
     st = api.initialize_policy(CFG, jax.random.PRNGKey(0))
     learner = api.OnlineLearner(st, jax.random.PRNGKey(1))
-    keys = jax.random.split(jax.random.PRNGKey(2), 4)
-    env_state, obs, info = jax.vmap(ENV.reset)(keys)
+    env_state, obs, info = ENV.reset_batch(jax.random.PRNGKey(2), 4)
+    step = jax.jit(ENV.step_autoreset_batch)
     metrics = None
     for t in range(CFG.ppo.rollout_len):
         actions = learner.act(obs, info)
-        env_state, obs, info = jax.vmap(ENV.step)(
-            jax.random.split(keys[t % 4], 4), env_state, actions
-        )
-        m = learner.observe(obs, info)
+        env_state, obs, info, final_obs = step(env_state, actions, jax.random.PRNGKey(100 + t))
+        m = learner.observe(obs, info, final_obs)
         metrics = m if m is not None else metrics
     assert metrics is not None and int(learner.state.update_step) == 1
     assert np.isfinite(float(metrics["loss"]))

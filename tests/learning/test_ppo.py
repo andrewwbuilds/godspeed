@@ -4,13 +4,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from learning_testutils import FoodEnvFixture
 
 from agents.config import SMALL
 from learning.api import initialize_policy, update
 from learning.config import PPOConfig, TrainConfig
 from learning.ppo import build_sequences, gae_from_trajectory, ppo_objective, unroll_sequences
 from learning.rollout import collect_rollout, reset_envs
+from mocks import make_env
 
 TINY = SMALL.replace(
     conv_channels=(4, 8),
@@ -83,7 +83,9 @@ def _cfg(sharing="shared", P=1, W=4, A=4, critic="decentralized"):
 
 @functools.cache
 def _rollout(cfg, seed=0):
-    env = FoodEnvFixture(num_slots=cfg.ppo.num_slots, horizon=12, decay=0.15, cfg=cfg.agent)
+    env = make_env(
+        "slot_reuse_fixture", num_slots=cfg.ppo.num_slots, initial_agents=3, max_steps=12
+    )
     st = initialize_policy(cfg, jax.random.PRNGKey(seed))
     rs = reset_envs(env, jax.random.PRNGKey(seed + 1), cfg.ppo.num_worlds)
     roll = jax.jit(lambda s, r, k: collect_rollout(s, r, env, k))
