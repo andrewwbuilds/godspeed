@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>GODSEED · The First Basin</title>
+  <style>/* STYLES */</style>
+</head>
+<body>
+  <div class="atlas">
+    <header class="masthead">
+      <div class="identity"><span class="sigil" aria-hidden="true"></span><strong>GODSEED</strong><span class="section-name">World atlas</span></div>
+      <div class="masthead-actions">
+        <div class="snapshot-tag"><span class="state-dot" aria-hidden="true"></span><span id="snapshot-status">Engine snapshot · Tick 0</span></div>
+        <button type="button" id="open-file">Open snapshot <span aria-hidden="true">↗</span></button>
+        <input type="file" id="snapshot-file" accept=".json,application/json" hidden>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage" aria-label="World map">
+        <canvas id="map" aria-label="Interactive 3D terrain. Use plus and minus to zoom, Home to reset, or arrow keys to inspect tiles." tabindex="0"></canvas>
+        <div class="intro">
+          <p class="map-index" id="world-id">World 00 <span></span> Seed 36</p>
+          <h1 id="title">The First Basin</h1>
+          <p class="facts" id="world-facts">128 × 128 tiles <span>·</span> 64 founders</p>
+        </div>
+        <div id="landmarks" aria-hidden="true"></div>
+        <div class="compass" aria-hidden="true"><div id="needle"><span>N</span><i></i></div></div>
+        <div class="scale" aria-hidden="true"><i id="scale-bar"></i><span>16 tiles</span></div>
+        <div class="camera" role="group" aria-label="Camera controls">
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" id="overhead" aria-label="Overhead view" title="Overhead view">Overhead</button>
+          <button type="button" id="reset" aria-label="Reset view" title="Reset view">Reset</button>
+        </div>
+        <p id="map-error" role="alert" hidden></p>
+      </section>
+
+      <aside class="side" aria-label="Map information">
+        <section class="panel">
+          <h2>Map layers</h2>
+          <div class="layer-options" role="group" aria-label="Map layer">
+            <button type="button" data-layer="terrain" aria-pressed="true">Terrain</button>
+            <button type="button" data-layer="vegetation" aria-pressed="false">Food</button>
+            <button type="button" data-layer="wood" aria-pressed="false">Wood</button>
+            <button type="button" data-layer="stone" aria-pressed="false">Stone</button>
+            <button type="button" data-layer="ore" aria-pressed="false">Ore</button>
+          </div>
+          <ul id="biome-key" class="biome-key" aria-label="Biome coverage"></ul>
+          <div id="resource-key" class="resource-key" hidden><div></div><p><span>0</span><span id="resource-max"></span></p></div>
+          <div class="switches">
+            <label><input type="checkbox" id="founders" checked><span id="founder-label">Founder markers</span></label>
+            <label><input type="checkbox" id="contours"><span>Elevation contours</span></label>
+          </div>
+        </section>
+        <section class="panel inspector">
+          <div class="inspector-head"><h2>Tile inspector</h2><button type="button" id="clear-tile" hidden>Clear</button></div>
+          <p id="tile-empty">Select a tile to see its elevation and resources.</p>
+          <div id="tile-data" aria-live="polite" hidden>
+            <p id="tile-biome"></p>
+            <p id="tile-coordinates" class="tile-coordinates"></p>
+            <dl id="tile-values"></dl>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer"><span>Drag to orbit <b>·</b> Scroll or pinch to zoom <b>·</b> Select to inspect</span><span>Elevation shown in relief</span></footer>
+  </div>
+  <script type="application/json" id="initial-world">/* SNAPSHOT */</script>
+  <script>/* APP */</script>
+</body>
+</html>

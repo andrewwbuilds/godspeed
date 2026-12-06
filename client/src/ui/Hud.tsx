@@ -15,6 +15,7 @@ export function Hud() {
   const stats = useUi((s) => s.stats);
   const connection = useUi((s) => s.connection);
   const reviewTick = useUi((s) => s.reviewTick);
+  const relief = useUi((s) => s.relief);
   const paused = status?.paused ?? false;
   const speed = status?.speed ?? 1;
   return (
@@ -70,7 +71,7 @@ export function Hud() {
         <div>
           <dt>lod</dt>
           <dd data-testid="hud-lod">
-            {stats.lod} · {fmt(stats.visible)}
+            {relief ? 'relief' : stats.lod} · {fmt(stats.visible)}
           </dd>
         </div>
         <div>

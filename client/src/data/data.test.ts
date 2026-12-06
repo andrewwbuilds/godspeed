@@ -67,6 +67,7 @@ describe('envelope decoding (server wire format)', () => {
     const m = r.message;
     expect(m.world.width).toBe(2);
     expect(Array.from(m.world.terrain)).toEqual([0, 3, 4, 6]);
+    expect(m.world.elevation).toBeNull();
     expect(m.frame.count).toBe(2);
     expect(m.frame.col[1]).toBeCloseTo(1.2);
     expect(m.frame.energy[1]).toBeCloseTo(0.1);
@@ -79,6 +80,20 @@ describe('envelope decoding (server wire format)', () => {
     expect(m.status.mock).toBe(true);
     expect(m.status.paused).toBe(false);
     expect(Object.isFrozen(m.frame)).toBe(true);
+  });
+
+  it('keeps an optional elevation grid aligned with terrain', () => {
+    const keyframe = snapshot(1, 10);
+    const heights = Float32Array.from([0.25, 0.5, 0.75, 1]);
+    const withElevation = (shape: number[]) => ({
+      ...keyframe, payload: { ...keyframe.payload, elevation: pack(heights, shape, 'float32') },
+    });
+    const result = decodeEnvelope(withElevation([2, 2]), newDecodeContext());
+    if (!result.ok || result.message?.kind !== 'snapshot') throw new Error('expected snapshot');
+    expect(result.message.world.elevation).toEqual(heights);
+    expect(decodeEnvelope(withElevation([1, 4]), newDecodeContext())).toEqual({
+      ok: false, error: 'elevation must match terrain [H, W]',
+    });
   });
 
   it('honours capabilities field names and reports missing fields as not provided', () => {

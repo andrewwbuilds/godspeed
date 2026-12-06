@@ -337,6 +337,13 @@ function decodeSnapshot(env: Envelope, ctx: DecodeContext): SourceMessage {
   const [height, width] = t.shape as [number, number];
   if (t.shape.length !== 2 || !height || !width) throw new Error('terrain must be [H, W]');
   const terrain = Uint8Array.from(t.data);
+  let elevation: Float32Array | null = null;
+  if (p.elevation !== undefined && p.elevation !== null) {
+    const e = unpack(p.elevation, 'elevation');
+    if (e.shape.length !== 2 || e.shape[0] !== height || e.shape[1] !== width) throw new Error('elevation must match terrain [H, W]');
+    elevation = Float32Array.from(e.data);
+    if (!elevation.every(value => Number.isFinite(value) && value >= 0 && value <= 1)) throw new Error('elevation values must be in [0, 1]');
+  }
   let resources: ResourceField | null = null;
   if (p.resources !== undefined) {
     const r = unpack(p.resources, 'resources');
@@ -351,7 +358,7 @@ function decodeSnapshot(env: Envelope, ctx: DecodeContext): SourceMessage {
     width,
     height,
     terrain,
-    elevation: null,
+    elevation,
     resourceTypes: Array.from({ length: ctx.resourceChannels }, (_, k) => ctx.resourceNames[k] ?? `resource ${k}`),
     inventoryTypes: ctx.inventoryTypes,
     terrainNames: terrainNamesFor(ctx),
