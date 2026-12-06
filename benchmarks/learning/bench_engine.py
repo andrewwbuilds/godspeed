@@ -26,7 +26,6 @@ def run_one(hidden: int, slots: int, worlds: int, rollout_len: int, env_name: st
     import resource
 
     import jax
-    import jax.numpy as jnp
 
     from agents.config import AgentConfig
     from agents.network import param_count

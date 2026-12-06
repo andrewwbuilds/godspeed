@@ -193,11 +193,13 @@ def single_policy_params(config: TrainConfig, rng: jax.Array) -> Any:
     return init_single(config.agent, rng)
 
 
-def inherit(parent_genome, parent_policy, inheritance_config, rng):
-    """Call site only: the implementation lives in learning.evolution (evolution thread)."""
+def inherit(parent_genome, parent_policy, inheritance_config, rng, **kwargs):
+    """Call site only: the implementation lives in learning.evolution (evolution thread).
+    Install the result with ``install_policy_params(state, idx, offspring.params)`` and
+    ``reset_memory(memory, slot_mask, offspring.carry)``."""
     from learning.evolution import inherit as _inherit
 
-    return _inherit(parent_genome, parent_policy, inheritance_config, rng)
+    return _inherit(parent_genome, parent_policy, inheritance_config, rng, **kwargs)
 
 
 def save_training_state(training_state: TrainingState, directory: str) -> str:

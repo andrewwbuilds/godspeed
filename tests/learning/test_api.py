@@ -169,3 +169,39 @@ def test_online_learner_and_offline_training(tmp_path):
     assert _tree_equal(loaded, traj)
     new, m = api.train_offline(st, [loaded], jax.random.PRNGKey(5), passes=2)
     assert int(new.update_step) == 2 and np.isfinite(float(m["loss"]))
+
+
+def test_inherit_call_site_with_real_controller():
+    from learning.evolution import (
+        LAMARCKIAN,
+        AgentPolicy,
+        InheritanceConfig,
+        NeuralMutationConfig,
+        TraitMutationConfig,
+        founder_genome,
+    )
+    from learning.evolution.traits import DEFAULT_TRAIT_TABLE
+
+    cfg = CFG.replace(ppo=PPOConfig(**{**CFG.ppo.__dict__, "sharing": "family", "num_policies": 2}))
+    st = api.initialize_policy(cfg, jax.random.PRNGKey(0))
+
+    def init_fn(k):
+        return api.single_policy_params(cfg, k)
+
+    genome = founder_genome(jax.random.PRNGKey(1), 0, init_fn)
+    learned = jax.tree.map(lambda x: x[0], st.params)
+    icfg = InheritanceConfig(
+        trait_mutation=TraitMutationConfig.from_table(DEFAULT_TRAIT_TABLE),
+        regime=LAMARCKIAN,
+        neural_mutation=NeuralMutationConfig(sigma=0.0),
+        init_fn=init_fn,
+    )
+    child = api.inherit(
+        genome, AgentPolicy(params=learned, carry=st.memory[0, 0]), icfg, jax.random.PRNGKey(2)
+    )
+    st2 = api.install_policy_params(st, 1, child.params)
+    for a, b in zip(jax.tree.leaves(st2.params), jax.tree.leaves(learned), strict=True):
+        np.testing.assert_allclose(np.asarray(a[1]), np.asarray(b), atol=1e-6)
+    obs = random_obs(TINY, jax.random.PRNGKey(3), (4, 4))
+    _, _, out = api.act(st2, obs, st2.memory, jax.random.PRNGKey(4))
+    assert bool(jnp.all(jnp.isfinite(out.value)))
