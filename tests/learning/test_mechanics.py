@@ -200,6 +200,72 @@ def test_cue_memory_cue_hold_and_outcome(cue):
     assert float(info.food_consumed[0]) == 0.0 and int(st.food.sum()) == 0
 
 
+@pytest.mark.parametrize("cue", [0, 1])
+def test_cue_memory_gated_charges_only_the_wrong_site(cue):
+    """The gate's cost is real: standing on the decoy drains energy, the cued site does not."""
+    env = make_env("cue_memory_gated", cue_delay=4)
+    cfg = env.cfg
+    reset, step, refresh = jitted(env)
+    s, _, _ = reset(jax.random.key(0))
+    sites = [[0, 0], [0, 8]]
+    decoy, real = sites[1 - cue], sites[cue]
+    s, _ = refresh(
+        s.replace(
+            cue_site=jnp.int32(cue),
+            pos=jnp.array([decoy], jnp.int32),
+            energy=jnp.array([0.9], jnp.float32),
+            food=jnp.zeros_like(s.food),
+        )
+    )
+    _, _, info = step(s, action(1), jax.random.key(1))
+    np.testing.assert_allclose(
+        float(info.energy_delta[0]), -cfg.energy_decay - cfg.cue_wrong_site_penalty, atol=1e-6
+    )
+    s, _ = refresh(
+        s.replace(
+            pos=jnp.array([real], jnp.int32),
+            energy=jnp.array([0.9], jnp.float32),
+            food=jnp.zeros_like(s.food),
+        )
+    )
+    _, _, info = step(s, action(1), jax.random.key(2))
+    np.testing.assert_allclose(float(info.energy_delta[0]), -cfg.energy_decay, atol=1e-6)
+
+    ungated = make_env("cue_memory", cue_delay=4)
+    s2, _, _ = jitted(ungated)[0](jax.random.key(0))
+    s2, _ = jitted(ungated)[2](
+        s2.replace(
+            cue_site=jnp.int32(cue),
+            pos=jnp.array([decoy], jnp.int32),
+            energy=jnp.array([0.9], jnp.float32),
+            food=jnp.zeros_like(s2.food),
+        )
+    )
+    _, _, info2 = jitted(ungated)[1](s2, action(1), jax.random.key(1))
+    np.testing.assert_allclose(
+        float(info2.energy_delta[0]), -ungated.cfg.energy_decay, atol=1e-6
+    )
+
+
+def test_cue_memory_visible_keeps_the_cue_lit():
+    """Diagnosis (a): the cue is still in view after tick 0, so the task needs no memory."""
+    from mocks.gridworld import CH_CUE
+
+    for preset, expected in (("cue_memory", 0.0), ("cue_memory_visible", 1.0)):
+        env = make_env(preset, cue_delay=4)
+        reset, step, refresh = jitted(env)
+        s, obs, _ = reset(jax.random.key(0))
+        s, obs = refresh(
+            s.replace(cue_site=jnp.int32(1), food=jnp.zeros_like(s.food).at[0, 8].set(1))
+        )
+        assert float(obs.spatial_grid[0, ..., CH_CUE].sum()) == 1.0
+        for t in range(3):
+            s, obs, _ = step(s, action(1), jax.random.key(t))
+            assert float(obs.spatial_grid[..., CH_CUE].sum()) == expected
+        # the movement lock is unchanged by the visible cue
+        assert not bool(obs.action_mask.action_type[0, AT.MOVE])
+
+
 def test_reproduction_rule_fills_free_slot_with_parent_id():
     env = make_env("reproduction", num_slots=4, initial_agents=2, food_spawn_attempts=0)
     reset, step, refresh = jitted(env)

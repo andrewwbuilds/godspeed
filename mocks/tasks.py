@@ -143,6 +143,49 @@ TASKS: dict[str, MockEnvConfig] = {
         max_food=0,
         food_spawn_attempts=0,
     ),
+    # M2 memory-requirement gate (AND-27 follow-up). Same geometry, cue and horizon as
+    # `cue_memory`, which stays frozen so the ladder numbers remain reproducible, but standing on
+    # the wrong site drains energy (10x the per-tick decay), so a wrong guess costs the agent its
+    # life instead of merely wasting the trip. Both sites are equidistant from the start cell
+    # (4 diagonal moves) and equally cued, and only the cued site ever yields food, so a policy
+    # without the cue is capped at 0.5 by symmetry; the penalty makes that ceiling costly to sit
+    # at rather than free.
+    "cue_memory_gated": MockEnvConfig(
+        task="cue_memory",
+        height=5,
+        width=9,
+        num_slots=1,
+        initial_agents=1,
+        cue_memory=True,
+        cue_delay=16,
+        max_steps=32,
+        initial_energy=0.5,
+        energy_decay=0.5 / 31,
+        cue_wrong_site_penalty=0.05,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+    ),
+    # AND-27 learnability diagnosis (a): the cue stays lit for the whole episode, so the approach is
+    # solvable without memory. MOVE is still masked for `cue_delay` ticks, so only the memory
+    # requirement is removed, not the timing. If a memoryless arm learns this and not `cue_memory`,
+    # credit assignment across the delay is the bottleneck rather than the approach itself.
+    "cue_memory_visible": MockEnvConfig(
+        task="cue_memory",
+        height=5,
+        width=9,
+        num_slots=1,
+        initial_agents=1,
+        cue_memory=True,
+        cue_delay=16,
+        cue_every_tick=True,
+        max_steps=32,
+        initial_energy=0.5,
+        energy_decay=0.5 / 31,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+    ),
     "reproduction": MockEnvConfig(
         task="reproduction",
         height=16,
@@ -179,7 +222,7 @@ TASKS: dict[str, MockEnvConfig] = {
 PLAN_TASKS: dict[str, tuple[str, ...]] = {
     "M0": ("slot_reuse_fixture", "mocks.fixtures"),
     "M1": ("food_collection", "partial_observability", "multi_agent"),
-    "M2": ("cue_memory",),
+    "M2": ("cue_memory", "cue_memory_gated", "cue_memory_visible"),
     "M3": ("obstacle_navigation",),
     "M4": ("delayed_reward", "delayed_reward_hard"),
     "M5": ("information_sharing", "information_sharing_rival"),
@@ -191,7 +234,7 @@ def make_config(task: str, **overrides) -> MockEnvConfig:
     if task not in TASKS:
         raise KeyError(f"unknown task {task!r}; choose from {sorted(TASKS)}")
     cfg = TASKS[task]
-    if task == "cue_memory":
+    if cfg.cue_memory:
         # horizon = reveal delay + 16 ticks. Starvation at cue_delay + 15, i.e. one tick before the
         # horizon at every D, so no food still means death while the agent stays alive for the
         # whole post-reveal window (15 ticks to make the 4 moves and eat). The earlier

@@ -234,11 +234,17 @@ class MockGridWorld:
             gain = arrive
         else:
             pending = state.pending
+        on_decoy = jnp.zeros(A, bool)
+        if cfg.cue_memory and cfg.cue_wrong_site_penalty > 0.0:
+            sites = self._cue_sites()
+            decoy = sites[1 - state.cue_site]
+            on_decoy = (state.pos[:, 0] == decoy[0]) & (state.pos[:, 1] == decoy[1])
         cost = (
             cfg.energy_decay
             + cfg.move_cost * can
             + cfg.comm_cost * (emitted != SILENT)
             + cfg.attack_cost * attacking
+            + cfg.cue_wrong_site_penalty * on_decoy
             + damage
         )
         e1 = jnp.minimum(state.energy + gain - cost, cfg.max_energy)
@@ -466,7 +472,8 @@ class MockGridWorld:
             sites = self._cue_sites()
             site = site.at[sites[:, 0], sites[:, 1]].set(1.0)
             real = sites[s.cue_site]
-            cue = cue.at[real[0], real[1]].set((s.tick == 0).astype(jnp.float32))
+            shown = jnp.ones((), jnp.float32) if cfg.cue_every_tick else (s.tick == 0)
+            cue = cue.at[real[0], real[1]].set(shown.astype(jnp.float32))
         base = jnp.stack(
             [
                 s.walls.astype(jnp.float32),

@@ -54,6 +54,8 @@ class MockEnvConfig:
 
     cue_memory: bool = False
     cue_delay: int = 16
+    cue_wrong_site_penalty: float = 0.0
+    cue_every_tick: bool = False
 
     reproduction: bool = False
     reproduce_threshold: float = 0.9

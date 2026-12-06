@@ -70,3 +70,20 @@ not chosen.
 plus `a_random` and `b_heuristic` for reference. Primary DV: lifespan RMST to tau = 256 with a
 bootstrap interval over runs; the ranking is reported only if the intervals separate, otherwise
 it is a stated null.
+
+## AND-27 follow-up: the memory-requirement gate
+
+Recorded after the ladder's control arm: see `and27_cue_gate.md` for the measurement and
+`mocks/README.md` for the presets. Two additions, both contract-neutral (no channel, action or
+`StepInfo` change):
+
+* `cue_wrong_site_penalty` (default 0) — energy per tick while an agent stands on the decoy site;
+  used by the new `cue_memory_gated` preset at 0.05. `cue_memory` itself is frozen.
+* `cue_every_tick` (default False) — keeps the cue lit for the whole episode; used by the new
+  `cue_memory_visible` preset for the learnability diagnosis.
+
+The gate is a property of the episode design, not of these parameters: with two equidistant,
+equally cued sites and food only at the cued one, a policy without the cue is capped at 0.5
+success however the presets are tuned. Measured ceilings (scripted policies, seeds 6000+, 4 x 512
+episodes): privileged 1.000, blind 0.489, random 0.001 — so memory is required and sufficient, and
+the ladder's learned arms sit at or below the blind ceiling.
