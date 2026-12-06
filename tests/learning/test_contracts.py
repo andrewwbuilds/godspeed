@@ -14,7 +14,7 @@ def test_default_sizes_match_contract_v0():
     assert c.NO_MESSAGE == c.SILENT == 16
     assert cfg.num_emitted_symbols == 17
     assert cfg.head_sizes() == {
-        "action_type": 8,
+        "action_type": 12,
         "target_id": 25,
         "direction": 9,
         "parameter": 4,
@@ -23,7 +23,7 @@ def test_default_sizes_match_contract_v0():
     spec = c.observation_spec()
     assert spec.spatial_grid.shape == (11, 11, 8)
     assert spec.received_signals.dtype == jnp.int32
-    assert spec.action_mask.target_id.shape == (8, 25)
+    assert spec.action_mask.target_id.shape == (12, 25)
 
 
 def test_zeros_observation_is_valid_for_any_batch():
@@ -57,7 +57,7 @@ def test_check_observation_rejects_bad_dtype_shape_and_values():
         c.check_observation(obs.replace(received_signals=jnp.full((2, 8), 17, jnp.int32)))
     with pytest.raises(c.ContractError, match="masked-out"):
         c.check_observation(obs.replace(nearby_agents=jnp.ones((2, 8, 16))))
-    bad_mask = obs.action_mask.replace(direction=jnp.zeros((2, 8, 9), bool))
+    bad_mask = obs.action_mask.replace(direction=jnp.zeros((2, c.NUM_ACTION_TYPES, 9), bool))
     with pytest.raises(c.ContractError, match="no valid entry"):
         c.check_observation(obs.replace(action_mask=bad_mask))
 
