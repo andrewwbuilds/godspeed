@@ -8,14 +8,14 @@ from __future__ import annotations
 import dataclasses
 import enum
 
-SCHEMA_VERSION = "0.1.0"
+SCHEMA_VERSION = "0.2.0"
 
 NUM_SYMBOLS = 16
 NO_MESSAGE = 16
 SILENT = 16
 NUM_DIRECTIONS = 9
 DIRECTION_NONE = 8
-NUM_ACTION_TYPES = 8
+NUM_ACTION_TYPES = 12
 
 
 class ActionType(enum.IntEnum):
@@ -27,6 +27,12 @@ class ActionType(enum.IntEnum):
     GIVE = 5
     ATTACK = 6
     MANIPULATE = 7
+    # 0.2.0 (proposed by Engineer 1): primitives from the simulation spec, appended so
+    # existing codes are unchanged.
+    REST = 8
+    REPRODUCE = 9
+    WRITE = 10
+    READ = 11
 
 
 class Direction(enum.IntEnum):
@@ -81,7 +87,7 @@ class ContractConfig:
         if self.num_symbols != NUM_SYMBOLS:
             raise ValueError("v0 fixes num_symbols=16 (sentinels NO_MESSAGE/SILENT = 16)")
         if self.num_action_types != NUM_ACTION_TYPES or self.num_directions != NUM_DIRECTIONS:
-            raise ValueError("v0 fixes 8 action types and 9 directions")
+            raise ValueError("v0 fixes 12 action types and 9 directions")
 
     @property
     def view_radius(self) -> int:
