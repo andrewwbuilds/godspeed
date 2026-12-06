@@ -23,10 +23,11 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "pytest-xdist", "hypothesis", "ruff"]
 track = ["mlflow", "wandb"]
+analytics = ["polars>=1.20", "duckdb>=1.1", "scipy>=1.11", "networkx>=3.2", "scikit-learn>=1.4"]
 gpu = ["jax[cuda12]"]
 
 [tool.setuptools]
-packages = ["contracts", "mocks", "agents", "learning", "experiments"]
+packages = ["contracts", "mocks", "mocks.analytics_fixtures", "agents", "learning", "experiments", "emergence"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
