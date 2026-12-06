@@ -381,3 +381,75 @@ Seeds are identical across structures (`7000 + 100 × arm-index + run`), and the
 effect is d = 1.62 (two-sided alpha 0.05, 80% power) and d = 1.97 under the Holm family, so only a
 large effect is detectable; this is stated as a limit, not as a null result. The n = 10 campaign of
 the independent-reward arms remains gated on the compute decision and is not run here.
+
+### 8.4 Measured results (n = 3 per arm and structure)
+
+Every number below is `benchmarks/learning/results/exp2b/summary.parquet` (per-run means and
+95% CIs over runs) and `comm_stats.parquet`; the whole battery is in `analysis.md` beside them.
+
+**The environment still pays for information in all three structures** (the payoff, not the
+reward structure, sets this):
+
+| structure | oracle (PRIVILEGED) | no_comm | Hedges' g | Welch p |
+|---|---|---|---|---|
+| independent | 0.669 [0.624, 0.715] | 0.149 [0.108, 0.191] | 13.5 | 8e-05 |
+| team (BIAS) | 0.644 [0.601, 0.687] | 0.155 [0.127, 0.183] | 15.3 | 1e-04 |
+| kin (BIAS) | 0.670 [0.596, 0.744] | 0.181 [0.150, 0.211] | 9.8 | 2e-03 |
+
+**Reward structure did not produce functional signalling.** Food per listener per tick, per arm:
+
+| structure | no_comm | random_messages | learned_recurrent | frozen_symbol_head | learned vs no_comm (p, p_holm) |
+|---|---|---|---|---|---|
+| independent (NO BIAS) | 0.149 [0.108, 0.191] | 0.118 [0.085, 0.150] | 0.088 [0.076, 0.100] | 0.103 [0.095, 0.111] | -0.061 (0.09, 1.00) |
+| team (BIAS) | 0.155 [0.127, 0.183] | 0.133 [0.097, 0.169] | 0.122 [0.091, 0.153] | 0.138 [0.113, 0.163] | -0.033 (0.20, 1.00) |
+| kin (BIAS) | 0.181 [0.150, 0.211] | 0.110 [0.092, 0.129] | 0.104 [0.100, 0.108] | 0.150 [0.139, 0.160] | -0.077 (0.04, 0.44) |
+
+Causal battery on `learned_recurrent`, per structure ((iv) intact minus each intervention,
+food/listener/tick):
+
+| structure | removal | shuffle | substitution | delay 1/2/4/8 | CIC nats [ceiling] | I(m;x_priv) |
+|---|---|---|---|---|---|---|
+| independent | -0.0002 | -0.0001 | -0.0003 | -0.0005 … +0.0005 | 1.8e-05 [0.13] | 0.005 |
+| team | +0.0007 | -0.0001 | 0.0000 | -0.0001 … -0.0001 | 4.5e-06 [0.23] | 0.007 |
+| kin | +0.0002 | +0.0003 | 0.0000 | +0.0001 … +0.0004 | 4.9e-06 [0.16] | 0.006 |
+
+Nothing moves: no intervention on the learned arm costs a listener food or lifetime in any
+structure, CIC stays 3-4 orders of magnitude below its ceiling, no CIC flag survives, and no
+contrast survives Holm (H2.2 p_holm 1.00, H2.3 1.00, H2.4 1.00 in every structure).
+
+**The biases did change what agents emit, but not what listeners do with it.** Per-agent-tick
+emission rate on (iv): 0.0099 [0.004, 0.016] independent, 0.0221 [-0.002, 0.046] team,
+0.0139 [0.002, 0.026] kin; delivery rate 0.0275 [0.011, 0.044] / 0.0627 [-0.007, 0.133] /
+0.0402 [0.007, 0.074]. So the group terms raise emission roughly 1.4-2.2x on point estimates
+(CIs overlap), and none of that reaches the listener: no structure shows the coupling of message
+to movement that makes a protocol functional. The one large effect of a bias is on supply, not on
+comprehension.
+
+**The artifact control still fires the naive detectors.** `frozen_symbol_head` emits on 36-56% of
+agent-ticks (H(m) 2.4 nats, routine-symbol share 0.43-0.51) with CIC flags in 2 of 3 runs at a
+ceiling of ~2 nats, while its food is indistinguishable from no_comm in every structure. Emission
+statistics, CIC included, "detect signalling" in a network whose symbols carry nothing.
+
+### 8.5 What this answers, and what it does not
+
+Central question: does a documented incentive make functional signalling appear where independent
+rewards produce silence? **Measured answer: no, not at this scale.** A team reward (0.122) and a
+kin reward (0.104) leave the learned arm at or below its own no-comm baseline (0.155 / 0.181),
+with a flat intervention battery and CIC at noise. Two of three point estimates of the learned arm
+are *below* no-comm, and in the kin structure that deficit is nominally significant before
+correction (p = 0.037, p_holm = 0.44) — the honest reading is "no gain, possibly a cost of
+carrying a channel nobody reads", not "biases hurt".
+
+That is a negative result about incentive structure, and it is informative: paying an agent for
+its relatives' survival raises how much it speaks (1.4-2.2x) without raising how much its
+relatives gain, so the bottleneck in this system is on the listening side (credit assignment
+through a sparse arrival reward), not on the speaker's willingness. A bias that pays for talking
+cannot substitute for a learner that can attribute arrival to a cue.
+
+Limits, stated rather than smoothed: n = 3 per cell (MDE d = 1.62 at alpha 0.05, 1.97 under Holm,
+so only a large effect was detectable); one model size; one preset; mock task only; the kin arm's
+relatives come from a reproduction rule that changes population dynamics relative to §7 (which is
+why the `independent` structure is re-run here rather than borrowed from §7.6); H2.5 cross-play is
+not attempted. Nothing here is language; no candidate protocol was observed; and the reward
+structures are inductive biases, so they say nothing about whether unaided emergence would produce
+signalling at a larger budget.
