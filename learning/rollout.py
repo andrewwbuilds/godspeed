@@ -20,8 +20,8 @@ from typing import Any, NamedTuple
 import jax
 import jax.numpy as jnp
 
-from contracts import Observation, StepInfo
-from learning.comm import apply_comm_ablation, comm_gate
+from contracts import SILENT, Observation, StepInfo
+from learning.comm import apply_channel, apply_comm_ablation, comm_gate
 from learning.config import TrainConfig
 from learning.policy import apply_policies
 from learning.rewards import compute_reward
@@ -54,7 +54,8 @@ def reset_envs(env, key: jax.Array, num_worlds: int) -> RunnerState:
 def policy_forward(state: TrainingState, obs, info, memory, key, deterministic=False):
     cfg = state.config
     k_comm, k_act = jax.random.split(key)
-    obs_in = apply_comm_ablation(obs, cfg.ppo.comm_ablation, k_comm)
+    obs_in = apply_channel(obs, cfg.ppo.comm_mode, k_comm)
+    obs_in = apply_comm_ablation(obs_in, cfg.ppo.comm_ablation, k_comm)
     priv = privileged_features(obs, info.alive)
     mem_new, out = apply_policies(
         cfg.agent,
@@ -65,7 +66,7 @@ def policy_forward(state: TrainingState, obs, info, memory, key, deterministic=F
         info.born,
         state.policy_id,
         k_act,
-        comm_gate=comm_gate(cfg.ppo.comm_ablation),
+        comm_gate=comm_gate(cfg.ppo.comm_ablation, cfg.ppo.comm_mode),
         privileged=priv if cfg.agent.critic == "centralized" else None,
         deterministic=deterministic,
     )
@@ -128,6 +129,9 @@ def collect_rollout(
             energy=jnp.sum(jnp.where(valid, info.energy, 0.0), axis=-1),
             lifetime_at_death=jnp.sum(jnp.where(terminated, info.age + 1, 0), axis=-1),
             episode_end=episode_end,
+            emissions=jnp.sum(
+                jnp.where(valid, out.action.emitted_symbol != SILENT, False), axis=-1
+            ),
         )
         st = st.replace(
             memory=mem_next,

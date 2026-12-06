@@ -325,6 +325,8 @@ def _arrow_type(t: str):
         "float64": pa.float64(),
         "bool": pa.bool_(),
         "list<int64>": pa.list_(pa.int64()),
+        "list<int32>": pa.list_(pa.int32()),
+        "list<float64>": pa.list_(pa.float64()),
     }[t]
 
 

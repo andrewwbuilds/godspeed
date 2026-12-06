@@ -1,0 +1,197 @@
+# Emergent communication (Experiment 2)
+
+Status: implementation + CPU-scale results on the mock M5 task (`mocks/`, **not** the production
+simulation). Every number below comes from `experiments/exp2_comm.py` with the seeds and configs
+recorded in `benchmarks/learning/results/exp2/`.
+
+No symbol in this workstream carries a meaning. The channel is a 17-token discrete output head
+(16 arbitrary symbols + SILENT) plus a per-receiver received-signal buffer filled by the
+environment. Nothing in the reward, the loss or the environment maps a symbol to a concept; a
+symbol only has whatever meaning a listener learns to assign to it, and a claim about meaning
+requires the causal tests below.
+
+## 1. Channel specification (contract 0.1.0)
+
+| property | value |
+|---|---|
+| emitted alphabet | 16 arbitrary symbols (0..15) + SILENT = 16 (head size 17) |
+| delivery | symbol emitted at tick `t` appears in `received_signals` at `t+1` |
+| range | configurable Chebyshev radius (`comm_range`), M5 = 10 (whole map) |
+| bandwidth | at most `M = 8` received symbols per agent, nearest senders first |
+| cost | `comm_cost` energy per non-silent emission (M5 = 0.005), charged in `energy_delta` only |
+| sender features | received `[dx, dy, distance, alive]` of the sender; no identity, no symbol semantics |
+| mask | a symbol is valid iff the channel is enabled and energy ≥ cost; SILENT is always valid |
+| reward | never reads the symbol head (tested in `tests/learning/test_comm_semantics.py`) |
+
+Environment (M5 `information_sharing`, non-rival): 11×11 grid, 4 slots. Even slots are speakers,
+pinned at the centre, blind to the receiver's map but seeing the hidden 3×3 food patch; odd slots
+are listeners who never see food. The patch relocates every 32 ticks and feeds everyone. Roles and
+the patch centre are environment-privileged: they are used to *label* analysis rows and to build
+the oracle baseline, never as a policy input. No team reward: each agent maximises its own
+survival reward (`learning/rewards.py`, `kind="survival"`).
+
+## 2. The six arms (configuration, not forks)
+
+Implemented in `learning/arms.py`; each arm sets only fields of `PPOConfig`/`MockEnvConfig`.
+
+| arm | channel | model | what sets it |
+|---|---|---|---|
+| (i) `no_comm` | absent in train and test | GRU-128 | `comm_mode="silent"`, env `comm_enabled=False` |
+| (ii) `random_messages` | delivered symbols scrambled to uniform draws, same delivery mask | GRU-128 | `comm_mode="random"` |
+| (iii) `learned_ff` | learned | feedforward core | `agent.recurrent=False` |
+| (iv) `learned_recurrent` | learned | GRU-128 | defaults |
+| (v) `oracle_messages` | env writes the true patch direction | GRU-128 | env `oracle_messages=True` — **PRIVILEGED UPPER REFERENCE** |
+| (vi) `frozen_symbol_head` | learned, no gradient into the symbol head | GRU-128 | `freeze_symbol_head=True` |
+
+In the no-comm arm the symbol head is masked to SILENT, the comm encoder is gated to zero
+(`comm_gate=0`) and the environment does not accept emissions, so zeroing or corrupting every
+received signal cannot change a decision. Arm (vi) exists because a shared trunk plus a learned
+listener produces speaker consistency even when the speakers' head carries no task signal (Lowe
+et al. 2019); its gradient mask is tested (`freeze_symbol_grads`).
+
+Ablation knobs used only at test time by the analytics side stay available
+(`learning/comm.py::apply_comm_ablation`: `none|zero|shuffle|remove`), and the six arms never
+change them during training.
+
+## 3. Causal interventions
+
+`learning/interventions.py`, applied to a trained arm at evaluation time, deterministic under a
+seed (`jax.random.fold_in(seed, tick)`):
+
+| intervention | operation | functional-communication prediction |
+|---|---|---|
+| removal | all received symbols := NO_MESSAGE | performance drops toward the no-comm arm |
+| shuffle | rows permuted across slots each tick (marginal kept, sender contingency destroyed) | drop similar to removal; a drop under removal but not shuffle means listeners use message *presence*, not content |
+| substitution | each symbol replaced by the one speakers use most for the opposite patch direction (measured from the run) | listeners act on the wrong direction; performance drops |
+| delay k | delivery of tick `t-k` (k = 1, 2, 4, 8; k = 1 is the trained delay) | monotone degradation with k |
+
+`learning/comm_eval.py` records every tick (delivered symbols, emitted symbols with their 17-way
+policy distribution, actions, positions, patch centre, food) and the sufficient statistics for
+one-step causal influence of communication (CIC). `learning/comm_analysis.py` computes the
+statistics and their nulls.
+
+## 4. Measures and nulls
+
+Per run (32 held-out episodes, env seeds 5000+, 128 ticks, sampled actions):
+
+- **speaker entropy** H(m) over the 17 tokens, with ceiling ln 17 = 2.833 nats;
+- **listening MI** I(m_t ; a_listener,t+1) (plug-in, Miller–Madow shown alongside);
+- **CIC** one-step causal influence (Lowe et al. 2019, Algorithm 1) with its entropy ceiling H(m);
+- **CIC conditioned on the receiver's own observation** = I(m ; a | receiver cell), pooled over a
+  3×3 coarse partition;
+- **speaker task information** I(m ; x_private) between the emitted symbol and the emitter's
+  discretised direction to the patch.
+
+Null: the adopted amendment (`docs/analytics/exp2_amendment_v1.md`, Engineer 3, signed off here)
+**N1 episode-level permutation**, B = 1000, p = (1 + #{T_b ≥ T_obs})/(B + 1). Listening MI and
+task information are computed on the actual tick series, pairing episode `i`'s outcomes with
+episode `π(i)`'s messages over the ticks valid in both, so each series keeps its autocorrelation
+and the effective sample is the number of episodes. For CIC the same pairing replaces the message
+marginal of episode `i` with episode `π(i)`'s; a response function that is a fixed map of the
+message has CIC = H(m) under any marginal, so the CIC *run flag* is conservative by construction
+and is reported as descriptive, while the causal claim rests on the across-arm contrast and the
+interventions. The pre-registered i.i.d. permutation is not used (it flags every independent
+autocorrelated run: `docs/analytics/exp2_amendment_v1.md` §1).
+
+Across-arm tests: mean of per-run **shuffle-subtracted** statistics, Welch t, Holm over the
+pre-registered family; run share with a Wilson interval (descriptive only).
+
+## 5. Commands
+
+```bash
+# one process per group of arms; each compiles its trainer once
+python -m experiments.exp2_comm run --arms no_comm random_messages --runs 10 \
+    --updates 300 --worlds 16 --interventions
+python -m experiments.exp2_comm run --arms learned_ff learned_recurrent --runs 10 \
+    --updates 300 --worlds 16 --interventions
+python -m experiments.exp2_comm run --arms oracle_messages frozen_symbol_head --runs 10 \
+    --updates 300 --worlds 16 --interventions
+
+python -m experiments.exp2_comm analyse --out benchmarks/learning/results/exp2 --b 1000
+```
+
+All runs use equal agent-steps per arm (updates × worlds × slots × rollout length), recorded in
+each run's manifest.
+
+## 6. Results (measured, M5 non-rival, CPU)
+
+Campaign: n = 10 runs per arm, 200 updates x 8 worlds x 4 slots x 64 rollout
+= **409,600 agent-steps per run, equal in every arm** (each run's manifest records the budget).
+Evaluation: 32 held-out episodes (env seeds 5000+), 128 ticks, sampled actions. Seeds
+`7000 + 100*arm + run`. Commands in §5; tables in
+`benchmarks/learning/results/exp2/` (`analysis.md`, `summary.parquet`, `comm_stats.parquet`,
+`contrasts.parquet`).
+
+| arm | food/listener/tick [95% CI] | emitter rate | delivery rate | CIC nats [ceiling] | I(m;x_priv) | H(m) |
+|---|---|---|---|---|---|---|
+| (i) no_comm | 0.0429 [0.0365, 0.0493] | 0.0000 | 0.0000 | 0 [-0] | 0 | -0 |
+| (ii) random_messages | 0.0589 [0.0463, 0.0714] | 0.0018 | 0.0049 | 1.02e-05 [0.0469] | 0.0025 | 0.017 |
+| (iii) learned_ff | 0.0418 [0.0339, 0.0498] | 0.0115 | 0.0341 | 1.56e-05 [0.0937] | 0.0037 | 0.093 |
+| (iv) learned_recurrent | 0.0532 [0.0427, 0.0637] | 0.0040 | 0.0103 | 2.39e-05 [0.0469] | 0.0027 | 0.037 |
+| (v) oracle_messages (PRIVILEGED) | 0.0462 [0.0352, 0.0573] | 0.0016 | 0.5027 | 2.04e-05 [1.14] | 0.0045 | 0.016 |
+| (vi) frozen_symbol_head | 0.0425 [0.0300, 0.0549] | 0.0091 | 0.0269 | 2.82e-05 [0.0798] | 0.0024 | 0.070 |
+
+Rates are per agent-tick over all living slots; listening lifetime is 128.0 in every run (no
+listener death inside the 128-tick episode, so food intake is the only live dependent
+variable). CIC is reported in nats; the ceiling column is H(m) of the same run's delivered
+messages.
+
+Interventions on the learned-recurrent arm (same 32 episodes, per run):
+
+| intervention | food/listener/tick [95% CI] |
+|---|---|
+| none | 0.0532 [0.0427, 0.0637] |
+| removal | 0.0530 [0.0427, 0.0634] |
+| shuffle | 0.0532 [0.0427, 0.0637] |
+| substitution | 0.0532 [0.0427, 0.0637] |
+| delay 1 | 0.0534 [0.0429, 0.0639] |
+| delay 2 | 0.0533 [0.0429, 0.0638] |
+| delay 4 | 0.0531 [0.0427, 0.0634] |
+| delay 8 | 0.0530 [0.0427, 0.0634] |
+
+Pre-registered contrasts (Holm over the five; H2.5 not attempted):
+
+| hypothesis | contrast | diff | Welch p | Holm p | reject |
+|---|---|---|---|---|---|
+| H2.1 | food (iv) vs (i) | +0.0103 | 0.122 | 0.365 | no |
+| H2.2 | food (iv) intact − removal (one-sample t) | +0.0002 | 0.193 | 0.387 | no |
+| H2.3 | CIC (shuffle-subtracted), (iv) vs (vi) | -0.00003 | 0.702 | 0.702 | no |
+| H2.4 | I(m; x_private) (shuffle-subtracted), (iv) vs (vi) | -0.0003 | 0.059 | 0.236 | no |
+| H2.5 | cross-play protocol diversity | — | — | — | not attempted |
+
+### What this means (claim taxonomy of R-21)
+
+- **No level above "uninformative" is reached in any arm.** All six arms converge to
+  near-silence: median emitter rate <= 0.6% of agent-ticks and 8-10 of 10 runs per channel arm
+  emit on under 1% of ticks. The channel's only learned use is to stay out of it, which is the
+  rational response when emission costs energy and no listener uses the content.
+- **Positive listening is absent:** CIC is ~1e-5 to 3e-5 nats against ceilings of 0.05-1.14 nats;
+  the listener's action distribution barely moves when an incoming symbol is replaced.
+- **Positive signalling is absent:** I(m; x_private) is ~0.002-0.005 nats, i.e. what a
+  near-silent emitter can carry, and its shuffle-subtracted value does not differ from the
+  frozen-head artifact arm.
+- **All four interventions change nothing measurable** (differences <= 0.0004 food/listener/tick,
+  within noise), which is consistent with there being nothing to remove, shuffle, relabel or
+  delay.
+- **The pre-registered sanity check fails:** the oracle arm (v), whose listeners receive the
+  true patch direction on 50% of ticks, does not outperform no-comm (0.0462 vs 0.0429,
+  overlapping CIs). At this budget the experiment is underpowered for its own validity gate, so
+  the confirmatory part is **not interpretable** as evidence for or against functional
+  communication; it is a negative result about learnability at 409.6k agent-steps, not about
+  the possibility of communication.
+- Reportable facts that stand on their own: (a) with a positive emission cost and no listener
+  benefit, emission is extinct by ~50 updates in every arm including the oracle arm; (b) the
+  communication measures, their nulls and the intervention harness run end to end on real
+  data and behave correctly on planted fixtures (`tests/learning/test_comm_analysis.py`);
+  (c) no run in any arm produces a candidate protocol, so nothing is called language.
+
+### Deviations and limitations
+
+- The pre-registered plan lists IV2 (shared vs K=4 families) and IV3 (emission cost 0 vs low) as
+  pre-registered; at CPU scale only the primary cell (K=1, cost low) was run, as the
+  pre-registration anticipated ("exploratory ... unless benchmark 2.10 shows budget").
+- Episode horizon 128 and the 200-update budget were set by CPU throughput (0.28 ms/agent-tick
+  at 4 threads; 60 runs ~2 h wall on 4 vCPU); the plan's GPU-scale cell is untouched.
+- Emitted-symbol distributions are stored only for ticks where a slot spoke (99% of ticks are
+  SILENT), so `comm_ticks.parquet` stays small; CIC sufficient statistics are stored per
+  episode for every tick.
