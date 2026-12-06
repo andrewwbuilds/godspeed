@@ -31,6 +31,7 @@ from contracts import NO_MESSAGE
 from learning.arms import ARM_NAMES, get_arm, train_config
 from learning.comm_analysis import (
     EpisodeStats,
+    entropy,
     episode_permutation_mi,
     holm,
     mean_ci95,
@@ -41,6 +42,7 @@ from learning.comm_analysis import (
     welch_t,
 )
 from learning.comm_eval import EpisodeProtocol, make_episode_fn, summarize_episode
+from learning.config import STRUCTURE_LABELS, STRUCTURES, RewardConfig
 from learning.eval_export import (
     DATA_LABEL,
     RUN_MANIFEST_SCHEMA,
@@ -71,10 +73,15 @@ INTERVENTIONS = (
 )
 STATISTICS = ("listening_mi", "cic", "cic_conditional", "task_mi")
 
+#: Manifest schema with the Experiment-2b reward-structure column (the shared Experiment-1
+#: schema in learning.eval_export is left untouched).
+MANIFEST_SCHEMA = {**RUN_MANIFEST_SCHEMA, "reward_structure": "string"}
+
 EVAL_EPISODE_SCHEMA = {
     "schema_version": "string",
     "run_id": "string",
     "arm": "string",
+    "reward_structure": "string",
     "intervention": "string",
     "delay": "int32",
     "episode_index": "int32",
@@ -96,6 +103,7 @@ TICK_SCHEMA = {
     "schema_version": "string",
     "run_id": "string",
     "arm": "string",
+    "reward_structure": "string",
     "episode_index": "int32",
     "tick": "int32",
     "slot": "int32",
@@ -120,6 +128,7 @@ EPISODE_STATS_SCHEMA = {
     "schema_version": "string",
     "run_id": "string",
     "arm": "string",
+    "reward_structure": "string",
     "episode_index": "int32",
     "listen_joint": "list<float64>",
     "n_listen": "int64",
@@ -140,6 +149,7 @@ COMM_STATS_SCHEMA = {
     "schema_version": "string",
     "run_id": "string",
     "arm": "string",
+    "reward_structure": "string",
     "statistic": "string",
     "observed": "float64",
     "null_mean": "float64",
@@ -157,6 +167,7 @@ TRAINING_CURVE_SCHEMA = {
     "schema_version": "string",
     "run_id": "string",
     "arm": "string",
+    "reward_structure": "string",
     "update_step": "int64",
     "agent_steps": "int64",
     "metric": "string",
@@ -168,6 +179,7 @@ SUMMARY_SCHEMA = {
     "schema_version": "string",
     "run_id": "string",
     "arm": "string",
+    "reward_structure": "string",
     "seed": "int64",
     "intervention": "string",
     "food_listener_per_tick": "float64",
@@ -184,12 +196,17 @@ SUMMARY_SCHEMA = {
     "speaker_entropy": "float64",
     "message_rate": "float64",
     "emit_rate": "float64",
+    "routine_symbol_share": "float64",
+    "routine_symbol": "int32",
+    "n_symbols_used": "int32",
+    "emit_entropy": "float64",
     "data_label": "string",
 }
 
 CONTRAST_SCHEMA = {
     "schema_version": "string",
     "hypothesis": "string",
+    "reward_structure": "string",
     "contrast": "string",
     "diff": "float64",
     "t": "float64",
@@ -298,7 +315,8 @@ def eval_run(env, cfg, params, protocol: EpisodeProtocol, seed: int, spec: Chann
     return out
 
 
-def tick_rows(rec: dict, run_id: str, arm: str, episode: int) -> list[dict]:
+def tick_rows(rec: dict, run_id: str, arm: str, episode: int,
+              structure: str = "independent") -> list[dict]:
     T, A = rec["alive"].shape
     patch = rec["patch"]
     rows = []
@@ -306,8 +324,8 @@ def tick_rows(rec: dict, run_id: str, arm: str, episode: int) -> list[dict]:
         for slot in range(A):
             rows.append(
                 dict(
-                    schema_version="0.1.0", run_id=run_id, arm=arm, episode_index=episode,
-                    tick=t, slot=slot, alive=bool(rec["alive"][t, slot]),
+                    schema_version="0.1.0", run_id=run_id, arm=arm, reward_structure=structure,
+                    episode_index=episode, tick=t, slot=slot, alive=bool(rec["alive"][t, slot]),
                     is_speaker=bool(rec["seer"][t, slot]),
                     x=int(rec["pos"][t, slot, 0]), y=int(rec["pos"][t, slot, 1]),
                     patch_x=int(patch[t, 0]), patch_y=int(patch[t, 1]),
@@ -329,13 +347,14 @@ def _label(spec: ChannelIntervention) -> str:
     return spec.kind if spec.kind != "delay" else f"delay{spec.delay}"
 
 
-def episode_rows(records, run_id, arm, spec) -> list[dict]:
+def episode_rows(records, run_id, arm, spec, structure: str = "independent") -> list[dict]:
     rows = []
     for entry in records:
         s = summarize_episode(entry["record"], entry["episode"])
         rows.append(
             dict(
-                schema_version="0.1.0", run_id=run_id, arm=arm, intervention=_label(spec),
+                schema_version="0.1.0", run_id=run_id, arm=arm, reward_structure=structure,
+                intervention=_label(spec),
                 delay=int(spec.delay), episode_index=s["episode_index"],
                 env_seed=EVAL_SEED_BASE + s["episode_index"],
                 food_listener_per_tick=s["food_listener_per_tick"], food_all=s["food_all"],
@@ -351,13 +370,15 @@ def episode_rows(records, run_id, arm, spec) -> list[dict]:
     return rows
 
 
-def episode_stats_rows(stats: list[EpisodeStats], run_id: str, arm: str) -> list[dict]:
+def episode_stats_rows(stats: list[EpisodeStats], run_id: str, arm: str,
+                       structure: str = "independent") -> list[dict]:
     rows = []
     for i, s in enumerate(stats):
         rows.append(
             dict(
-                schema_version="0.1.0", run_id=run_id, arm=arm, episode_index=i,
-                listen_joint=[float(x) for x in s.listen_joint.ravel()], n_listen=s.n_listen,
+                schema_version="0.1.0", run_id=run_id, arm=arm, reward_structure=structure,
+                episode_index=i, n_listen=s.n_listen,
+                listen_joint=[float(x) for x in s.listen_joint.ravel()],
                 listen_pm=[float(x) for x in s.listen_pm],
                 task_joint=[float(x) for x in s.task_joint.ravel()], task_n=s.task_n,
                 task_pm=[float(x) for x in s.task_pm],
@@ -373,14 +394,27 @@ def episode_stats_rows(stats: list[EpisodeStats], run_id: str, arm: str) -> list
 
 
 # ------------------------------------------------------------------ one run
+def reward_config(structure: str, env: MockGridWorld) -> RewardConfig:
+    """The reward structure of one Experiment-2b arm (declared inductive bias or none)."""
+    if structure not in STRUCTURES:
+        raise KeyError(f"unknown reward structure {structure!r}; choose {STRUCTURES}")
+    capacity = env.cfg.num_slots * (env.cfg.max_steps + 1)
+    return RewardConfig(structure=structure, kin_capacity=capacity)
+
+
+def run_id_for(arm: str, seed: int, structure: str) -> str:
+    """Experiment-2 run ids stay byte-identical for the no-bias structure."""
+    return f"{arm}-s{seed}" if structure == "independent" else f"{arm}-{structure}-s{seed}"
+
+
 def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodeProtocol,
             out: str, train_fn, fns, interventions: bool, rollout_len: int = 64,
-            task: str = TASK) -> dict:
+            task: str = TASK, structure: str = "independent") -> dict:
     env = make_env_for(arm, task)
     cfg = train_config(arm, num_worlds=worlds, num_slots=env.cfg.num_slots,
                        rollout_len=rollout_len, seq_len=32, total_updates=updates,
-                       num_epochs=1, num_minibatches=2)
-    run_id = f"{arm}-s{seed}"
+                       num_epochs=1, num_minibatches=2, reward=reward_config(structure, env))
+    run_id = run_id_for(arm, seed, structure)
     t0 = time.time()
     state, _, metrics = train_fn(jax.random.key(seed))
     jax.block_until_ready(metrics["mean_alive"])
@@ -406,19 +440,19 @@ def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodePro
         table = np.asarray(measure_substitution_table(emit, dirs), np.int32)
         for spec in INTERVENTIONS:
             recs = eval_run(env, cfg, state.params, protocol, seed, spec, fns, table)
-            inter_rows += episode_rows(recs, run_id, arm, spec)
+            inter_rows += episode_rows(recs, run_id, arm, spec, structure)
 
     root = os.path.join(out, "runs", f"arm={arm}", f"run_id={run_id}")
-    write_table(episode_rows(intact, run_id, arm, ChannelIntervention("none")),
+    write_table(episode_rows(intact, run_id, arm, ChannelIntervention("none"), structure),
                 os.path.join(root, "eval_episode.parquet"), EVAL_EPISODE_SCHEMA)
     if inter_rows:
         write_table(inter_rows, os.path.join(root, "intervention_episode.parquet"),
                     EVAL_EPISODE_SCHEMA)
     ticks = []
     for e in intact:
-        ticks += tick_rows(e["record"], run_id, arm, e["episode"])
+        ticks += tick_rows(e["record"], run_id, arm, e["episode"], structure)
     write_table(ticks, os.path.join(root, "comm_ticks.parquet"), TICK_SCHEMA)
-    write_table(episode_stats_rows(stats, run_id, arm),
+    write_table(episode_stats_rows(stats, run_id, arm, structure),
                 os.path.join(root, "comm_episode_stats.parquet"), EPISODE_STATS_SCHEMA)
 
     curve = []
@@ -427,7 +461,7 @@ def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodePro
                        "food_per_tick", "emissions_per_tick", "mean_alive", "deaths"):
             if metric in metrics:
                 curve.append(dict(schema_version="0.1.0", run_id=run_id, arm=arm,
-                                  update_step=step,
+                                  reward_structure=structure, update_step=step,
                                   agent_steps=(step + 1) * worlds * env.cfg.num_slots
                                   * rollout_len,
                                   metric=metric, value=float(metrics[metric][step]),
@@ -437,17 +471,20 @@ def run_one(arm: str, seed: int, updates: int, worlds: int, protocol: EpisodePro
         json.dump({"task": task, "arm": arm, "seed": seed, "updates": updates,
                    "worlds": worlds, "rollout_len": rollout_len,
                    "episodes": protocol.episodes, "horizon": protocol.horizon,
+                   "reward_structure": structure,
+                   "reward_structure_label": STRUCTURE_LABELS[structure],
                    "config": cfg.to_dict()}, f, indent=1, sort_keys=True)
     write_table([{
         "schema_version": "0.1.0", "run_id": run_id, "arm": arm, "seed": seed,
+        "reward_structure": structure,
         "config_hash": config_hash(cfg.to_dict()), "git_sha": git_sha(),
         "env_seeds_train": [seed],
         "env_seeds_heldout": [EVAL_SEED_BASE + e for e in range(protocol.episodes)],
         "agent_step_budget": int(updates * worlds * env.cfg.num_slots * rollout_len),
         "wall_time_s": wall, "hardware": "4 vCPU CPU-only", "mock_or_real": "mock",
         "status": "ok", "exclusion_reason": "", "data_label": DATA_LABEL,
-    }], os.path.join(root, "run_manifest.parquet"), RUN_MANIFEST_SCHEMA)
-    return {"run_id": run_id, "wall": round(wall, 1)}
+    }], os.path.join(root, "run_manifest.parquet"), MANIFEST_SCHEMA)
+    return {"run_id": run_id, "reward_structure": structure, "wall": round(wall, 1)}
 
 
 def _emitter_directions(records) -> list[np.ndarray]:
@@ -501,6 +538,7 @@ def analyse(out: str, b: int = 1000, seed: int = 20261206) -> str:
 
     stat_rows, summaries = [], []
     for arm, run_id, stats, eval_rows, inter_rows, manifest, ticks in runs:
+        structure = manifest.get("reward_structure") or "independent"
         packed = pack(stats)
         observed = run_statistics(stats)
         series = series_from_ticks(ticks)
@@ -509,6 +547,17 @@ def analyse(out: str, b: int = 1000, seed: int = 20261206) -> str:
         msg_rate = sum(1 for r in alive_rows
                        if r["received_0"] != NO_MESSAGE or r["received_1"] != NO_MESSAGE)
         emit_rate = sum(1 for r in alive_rows if r["emitted_symbol"] != NO_MESSAGE)
+        emitted = [r["emitted_symbol"] for r in alive_rows if r["emitted_symbol"] != NO_MESSAGE]
+        if emitted:
+            counts = np.bincount(np.asarray(emitted, np.int64), minlength=17)
+            routine_share = float(counts.max() / counts.sum())
+            routine_symbol = int(counts.argmax())
+            n_symbols = int(np.count_nonzero(counts))
+            p_m = counts / counts.sum()
+            emit_entropy = float(entropy(p_m))
+        else:
+            routine_share, routine_symbol, n_symbols, emit_entropy = (
+                float("nan"), -1, 0, float("nan"))
         inform = {}
         for statistic in STATISTICS:
             if statistic in ("listening_mi", "task_mi"):
@@ -523,6 +572,7 @@ def analyse(out: str, b: int = 1000, seed: int = 20261206) -> str:
             }.get(statistic, float("nan"))
             inform[statistic] = res["informative"]
             stat_rows.append(dict(schema_version="0.1.0", run_id=run_id, arm=arm,
+                                  reward_structure=structure,
                                   statistic=statistic, ceiling=float(ceiling),
                                   data_label=DATA_LABEL, **res))
         for label in ["none"] + sorted({r["intervention"] for r in inter_rows}):
@@ -537,8 +587,8 @@ def analyse(out: str, b: int = 1000, seed: int = 20261206) -> str:
             lm, llo, lhi = mean_ci95(life)
             intact = label == "none"
             summaries.append(dict(
-                schema_version="0.1.0", run_id=run_id, arm=arm, seed=manifest["seed"],
-                intervention=label,
+                schema_version="0.1.0", run_id=run_id, arm=arm, reward_structure=structure,
+                seed=manifest["seed"], intervention=label,
                 food_listener_per_tick=m, food_ci_low=lo, food_ci_high=hi,
                 lifetime_listener_mean=lm, lifetime_ci_low=llo, lifetime_ci_high=lhi,
                 emission_rate=float(np.mean([r["emissions_total"] for r in rows])),
@@ -549,6 +599,10 @@ def analyse(out: str, b: int = 1000, seed: int = 20261206) -> str:
                 speaker_entropy=observed["speaker_entropy"] if intact else float("nan"),
                 message_rate=msg_rate / n_alive if intact else float("nan"),
                 emit_rate=emit_rate / n_alive if intact else float("nan"),
+                routine_symbol_share=routine_share if intact else float("nan"),
+                routine_symbol=routine_symbol if intact else -1,
+                n_symbols_used=n_symbols if intact else 0,
+                emit_entropy=emit_entropy if intact else float("nan"),
                 data_label=DATA_LABEL,
             ))
         _ = inform
@@ -616,52 +670,127 @@ def mi_from_task(stats: list[EpisodeStats]) -> float:
     return mi_from_joint(joint)
 
 
-def _food_by_arm(summaries, arm, intervention="none"):
+def _food(summaries, structure, arm, intervention="none"):
     return np.array([r["food_listener_per_tick"] for r in summaries
-                     if r["arm"] == arm and r["intervention"] == intervention])
+                     if r["reward_structure"] == structure and r["arm"] == arm
+                     and r["intervention"] == intervention])
 
 
-def _stat_by_arm(stat_rows, arm, statistic):
+def _stat(stat_rows, structure, arm, statistic):
     return np.array([r["shuffle_subtracted"] for r in stat_rows
-                     if r["arm"] == arm and r["statistic"] == statistic])
+                     if r["reward_structure"] == structure and r["arm"] == arm
+                     and r["statistic"] == statistic])
 
 
 def contrasts(summaries, stat_rows) -> list[dict]:
-    """Pre-registered Holm family (H2.5 cross-play not attempted at CPU scale)."""
+    """The same four pre-registered contrasts inside each reward structure.
+
+    One Holm family over every structure x contrast test, so the three structures share a single
+    correction. (H2.5 cross-play is not attempted at CPU scale.)
+    """
     iv, i_arm = "learned_recurrent", "no_comm"
     frozen = "frozen_symbol_head"
-    food_iv = _food_by_arm(summaries, iv)
-    food_no = _food_by_arm(summaries, i_arm)
-    removal = _food_by_arm(summaries, iv, "removal")
-    tests: dict[str, tuple[str, dict, int, int]] = {}
-    if food_iv.size and food_no.size:
-        tests["H2.1"] = (f"food {iv} vs {i_arm}", welch_t(food_iv, food_no),
-                         food_iv.size, food_no.size)
-    if removal.size:
-        tests["H2.2"] = ("food learned_recurrent: intact minus removal (one-sample t)",
-                         one_sample_t(food_iv - removal), food_iv.size, removal.size)
-    cic_iv = _stat_by_arm(stat_rows, iv, "cic")
-    cic_fr = _stat_by_arm(stat_rows, frozen, "cic")
-    if cic_iv.size and cic_fr.size:
-        tests["H2.3"] = ("CIC (shuffle-subtracted) learned vs frozen head",
-                         welch_t(cic_iv, cic_fr), cic_iv.size, cic_fr.size)
-    task_iv = _stat_by_arm(stat_rows, iv, "task_mi")
-    task_fr = _stat_by_arm(stat_rows, frozen, "task_mi")
-    if task_iv.size and task_fr.size:
-        tests["H2.4"] = ("I(m; x_private) (shuffle-subtracted) learned vs frozen head",
-                         welch_t(task_iv, task_fr), task_iv.size, task_fr.size)
-    adj = holm({k: v[1]["p"] for k, v in tests.items()})
+    tests: dict[str, tuple[str, str, dict, int, int]] = {}
+    for structure in [st for st in STRUCTURES
+                      if any(r["reward_structure"] == st for r in summaries)]:
+        tag = f"[{structure}]"
+        food_iv = _food(summaries, structure, iv)
+        food_no = _food(summaries, structure, i_arm)
+        removal = _food(summaries, structure, iv, "removal")
+        if food_iv.size and food_no.size:
+            tests[f"H2.1{tag}"] = (structure, f"{structure}: food {iv} vs {i_arm}",
+                                   welch_t(food_iv, food_no), food_iv.size, food_no.size)
+        if removal.size:
+            tests[f"H2.2{tag}"] = (
+                structure,
+                f"{structure}: food {iv} intact minus removal (one-sample t)",
+                one_sample_t(food_iv - removal), food_iv.size, removal.size)
+        cic_iv = _stat(stat_rows, structure, iv, "cic")
+        cic_fr = _stat(stat_rows, structure, frozen, "cic")
+        if cic_iv.size and cic_fr.size:
+            tests[f"H2.3{tag}"] = (structure, f"{structure}: CIC (shuffle-subtracted) learned vs "
+                                              "frozen head",
+                                   welch_t(cic_iv, cic_fr), cic_iv.size, cic_fr.size)
+        task_iv = _stat(stat_rows, structure, iv, "task_mi")
+        task_fr = _stat(stat_rows, structure, frozen, "task_mi")
+        if task_iv.size and task_fr.size:
+            tests[f"H2.4{tag}"] = (structure, f"{structure}: I(m; x_private) (shuffle-subtracted) "
+                                              "learned vs frozen head",
+                                   welch_t(task_iv, task_fr), task_iv.size, task_fr.size)
+    adj = holm({k: v[2]["p"] for k, v in tests.items()})
     rows = []
-    for k, (text, res, na, nb) in tests.items():
-        rows.append(dict(schema_version="0.1.0", hypothesis=k, contrast=text,
-                         diff=res["diff"], t=res["t"], df=res["df"], p=res["p"],
-                         p_holm=adj[k]["p_holm"], reject=bool(adj[k]["reject"]),
+    for k, (structure, text, res, na, nb) in tests.items():
+        rows.append(dict(schema_version="0.1.0", hypothesis=k, reward_structure=structure,
+                         contrast=text, diff=res["diff"], t=res["t"], df=res["df"],
+                         p=res["p"], p_holm=adj[k]["p_holm"], reject=bool(adj[k]["reject"]),
                          n_a=int(na), n_b=int(nb), data_label=DATA_LABEL))
     return rows
 
 
 def _mean_ci(values):
     return mean_ci95(np.asarray(values, np.float64))
+
+
+def _structure_section(lines: list[str], structure: str, summaries, stat_rows) -> None:
+    label = STRUCTURE_LABELS[structure]
+    lines += [f"## {structure} — {label}", ""]
+    rs_all = [r for r in summaries if r["reward_structure"] == structure
+              and r["intervention"] == "none"]
+    if not rs_all:
+        lines += ["(no runs)", ""]
+        return
+    arms = [a for a in ARM_NAMES if any(r["arm"] == a for r in rs_all)]
+    lines += ["| arm | runs | food/listener/tick [95% CI] | lifetime [95% CI] | "
+              "CIC nats [ceiling] | CIC p<0.05 | I(m;x_priv) | H(m) | routine symbol share "
+              "| emit rate | delivery rate | CIC-flag runs |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for arm in arms:
+        rs = [r for r in rs_all if r["arm"] == arm]
+        if not rs:
+            continue
+        m, lo, hi = _mean_ci([r["food_listener_per_tick"] for r in rs])
+        lm, llo, lhi = _mean_ci([r["lifetime_listener_mean"] for r in rs])
+        st = {r["statistic"]: r for r in stat_rows
+              if r["reward_structure"] == structure and r["arm"] == arm}
+        cic = st.get("cic", {})
+        task = st.get("task_mi", {})
+        cic_hits = [r for r in stat_rows
+                    if r["reward_structure"] == structure and r["arm"] == arm
+                    and r["statistic"] == "cic" and r["p"] < 0.05]
+        cic_flags = [r for r in stat_rows
+                     if r["reward_structure"] == structure and r["arm"] == arm
+                     and r["statistic"] == "cic" and r["informative"]]
+        routine = float(np.mean([r["routine_symbol_share"] for r in rs]))
+        entropy_mean = float(np.mean([r["emit_entropy"] for r in rs]))
+        h_text = (f"{entropy_mean:.2f} / {routine:.2f}"
+                  if np.isfinite(entropy_mean) else "0 / n/a")
+        lines.append(
+            f"| {arm} | {len(rs)} | {m:.4f} [{lo:.4f}, {hi:.4f}] | {lm:.1f} [{llo:.1f}, {lhi:.1f}] "
+            f"| {cic.get('observed', float('nan')):.3g} "
+            f"[{cic.get('ceiling', float('nan')):.3g}] "
+            f"| {len(cic_hits)}/{len(rs)} | {task.get('observed', float('nan')):.3g} "
+            f"| {h_text} | {rs[0]['emit_rate']:.4f} | {rs[0]['message_rate']:.4f} "
+            f"| {len(cic_flags)}/{len(rs)} |"
+        )
+    lines += ["",
+              "H(m) is the pooled entropy of emitted symbols in nats and routine share the share "
+              "of emissions carried by the single most frequent symbol (§A3.6: CIC = H(m) for a "
+              "fixed map, so both are reported beside it).", ""]
+
+    iv_rows = [(lbl, [r for r in summaries if r["reward_structure"] == structure
+                      and r["arm"] == "learned_recurrent" and r["intervention"] == lbl])
+               for lbl in ["none"] + [_label(sp) for sp in INTERVENTIONS]]
+    iv_rows = [(lbl, rs) for lbl, rs in iv_rows if rs]
+    if iv_rows:
+        lines += ["### Interventions on the learned-recurrent arm", "",
+                  "| intervention | runs | food/listener/tick [95% CI] | lifetime [95% CI] |",
+                  "|---|---|---|---|"]
+        for lbl, rs in iv_rows:
+            m, lo, hi = _mean_ci([r["food_listener_per_tick"] for r in rs])
+            lm, llo, lhi = _mean_ci([r["lifetime_listener_mean"] for r in rs])
+            lines.append(f"| {lbl} | {len(rs)} | {m:.4f} [{lo:.4f}, {hi:.4f}] "
+                         f"| {lm:.1f} [{llo:.1f}, {lhi:.1f}] |")
+        lines.append("")
 
 
 def write_report(out: str, summaries: list[dict], stat_rows: list[dict]) -> str:
@@ -671,64 +800,26 @@ def write_report(out: str, summaries: list[dict], stat_rows: list[dict]) -> str:
              "the mock M5 non-rival task (not the production simulation); see "
              "`docs/learning/communication.md` for the design and `README.md` for the schemas.",
              ""]
-    arms = [a for a in ARM_NAMES if any(r["arm"] == a for r in summaries)]
-    lines += ["## Per arm (intact channel)", "",
-              "| arm | runs | food/listener/tick [95% CI] | lifetime [95% CI] | "
-              "CIC nats [ceiling] | CIC p<0.05 | I(m;x_priv) | H(m) | emit rate | "
-              "delivery rate | CIC-flag runs |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for arm in arms:
-        rs = [r for r in summaries if r["arm"] == arm and r["intervention"] == "none"]
-        if not rs:
-            continue
-        m, lo, hi = _mean_ci([r["food_listener_per_tick"] for r in rs])
-        lm, llo, lhi = _mean_ci([r["lifetime_listener_mean"] for r in rs])
-        st = {r["statistic"]: r for r in stat_rows if r["arm"] == arm}
-        cic = st.get("cic", {})
-        task = st.get("task_mi", {})
-        cic_hits = [r for r in stat_rows
-                    if r["arm"] == arm and r["statistic"] == "cic" and r["p"] < 0.05]
-        cic_flags = [r for r in stat_rows
-                     if r["arm"] == arm and r["statistic"] == "cic" and r["informative"]]
-        lines.append(
-            f"| {arm} | {len(rs)} | {m:.4f} [{lo:.4f}, {hi:.4f}] | {lm:.1f} [{llo:.1f}, {lhi:.1f}] "
-            f"| {cic.get('observed', float('nan')):.3g} "
-            f"[{cic.get('ceiling', float('nan')):.3g}] "
-            f"| {len(cic_hits)}/{len(rs)} | {task.get('observed', float('nan')):.3g} "
-            f"| {rs[0]['speaker_entropy']:.3g} | {rs[0]['emit_rate']:.4f} "
-            f"| {rs[0]['message_rate']:.4f} | {len(cic_flags)}/{len(rs)} |"
-        )
-    lines += ["",
-              "CIC's N1 flag is conservative for a response that is a fixed map of the message "
-              "(MI = H(m) under any episode marginal); the causal claim rests on the H2 contrasts "
-              "and the interventions, not on that flag.", ""]
-
-    lines += ["## Interventions on the learned-recurrent arm", "",
-              "| intervention | runs | food/listener/tick [95% CI] | lifetime [95% CI] |",
-              "|---|---|---|---|"]
-    for label in ["none"] + [_label(s) for s in INTERVENTIONS]:
-        rs = [r for r in summaries if r["arm"] == "learned_recurrent"
-              and r["intervention"] == label]
-        if not rs:
-            continue
-        m, lo, hi = _mean_ci([r["food_listener_per_tick"] for r in rs])
-        lm, llo, lhi = _mean_ci([r["lifetime_listener_mean"] for r in rs])
-        lines.append(f"| {label} | {len(rs)} | {m:.4f} [{lo:.4f}, {hi:.4f}] "
-                     f"| {lm:.1f} [{llo:.1f}, {lhi:.1f}] |")
-    lines.append("")
+    structures = [st for st in STRUCTURES
+                  if any(r["reward_structure"] == st for r in summaries)]
+    if len(structures) > 1 or (structures and structures[0] != "independent"):
+        lines += ["Reward structures: `independent` carries no inductive bias; `team` and `kin` "
+                  "are declared inductive biases (TEAM REWARD / KIN REWARD) and are never pooled "
+                  "with it.", ""]
+    for structure in structures:
+        _structure_section(lines, structure, summaries, stat_rows)
 
     crows = contrasts(summaries, stat_rows)
-    lines += ["## Pre-registered contrasts (Holm family)", "",
+    lines += ["## Pre-registered contrasts (one Holm family over all structures)", "",
               "| hypothesis | contrast | diff | Welch p | Holm p | reject |",
               "|---|---|---|---|---|---|"]
     for r in crows:
         lines.append(f"| {r['hypothesis']} | {r['contrast']} | {r['diff']:+.4f} "
                      f"| {r['p']:.4f} | {r['p_holm']:.4f} | {r['reject']} |")
     lines += ["",
-              "H2.5 (protocol diversity / cross-play) was not attempted at CPU scale. Silence in "
-              "most runs is an expected and reportable outcome; no symbol is called language, and "
-              "a candidate protocol is claimed only where an intervention shows causal utility.",
-              ""]
+              "H2.5 (protocol diversity / cross-play) was not attempted at CPU scale. No symbol is "
+              "called language; a candidate protocol is claimed only where an intervention shows "
+              "causal utility.", ""]
     text = "\n".join(lines)
     with open(os.path.join(out, "analysis.md"), "w") as f:
         f.write(text)
@@ -781,6 +872,8 @@ def main() -> None:
     p.add_argument("--horizon", type=int, default=128)
     p.add_argument("--interventions", action="store_true")
     p.add_argument("--task", default=TASK)
+    p.add_argument("--reward-structures", nargs="+", default=["independent"],
+                   choices=list(STRUCTURES))
     p.add_argument("--out", default="benchmarks/learning/results/exp2")
     c = sub.add_parser("compact")
     c.add_argument("--out", default="benchmarks/learning/results/exp2")
@@ -797,25 +890,28 @@ def main() -> None:
 
     protocol = EpisodeProtocol(episodes=args.episodes, horizon=args.horizon)
     os.makedirs(args.out, exist_ok=True)
-    for arm in args.arms:
-        env = make_env_for(arm, args.task)
-        cfg = train_config(arm, num_worlds=args.worlds, num_slots=env.cfg.num_slots,
-                           rollout_len=args.rollout_len, seq_len=32,
-                           total_updates=args.updates, num_epochs=1, num_minibatches=2)
-        train_fn = make_train(cfg, env, num_updates=args.updates)
-        fns = build_eval_fns(env, cfg, protocol)
-        for r in range(args.runs):
-            seed = TRAIN_SEED_BASE + 100 * ARM_NAMES.index(arm) + r
-            run_id = f"{arm}-s{seed}"
-            done = os.path.join(args.out, "runs", f"arm={arm}", f"run_id={run_id}",
-                                "run_manifest.parquet")
-            if os.path.exists(done):
-                print(json.dumps({"run_id": run_id, "skipped": True}), flush=True)
-                continue
-            info = run_one(arm, seed, args.updates, args.worlds, protocol, args.out,
-                           train_fn, fns, interventions=bool(args.interventions),
-                           rollout_len=args.rollout_len, task=args.task)
-            print(json.dumps(info), flush=True)
+    for structure in args.reward_structures:
+        for arm in args.arms:
+            env = make_env_for(arm, args.task)
+            cfg = train_config(arm, num_worlds=args.worlds, num_slots=env.cfg.num_slots,
+                               rollout_len=args.rollout_len, seq_len=32,
+                               total_updates=args.updates, num_epochs=1, num_minibatches=2,
+                               reward=reward_config(structure, env))
+            train_fn = make_train(cfg, env, num_updates=args.updates)
+            fns = build_eval_fns(env, cfg, protocol)
+            for r in range(args.runs):
+                seed = TRAIN_SEED_BASE + 100 * ARM_NAMES.index(arm) + r
+                run_id = run_id_for(arm, seed, structure)
+                done = os.path.join(args.out, "runs", f"arm={arm}", f"run_id={run_id}",
+                                    "run_manifest.parquet")
+                if os.path.exists(done):
+                    print(json.dumps({"run_id": run_id, "skipped": True}), flush=True)
+                    continue
+                info = run_one(arm, seed, args.updates, args.worlds, protocol, args.out,
+                               train_fn, fns, interventions=bool(args.interventions),
+                               rollout_len=args.rollout_len, task=args.task,
+                               structure=structure)
+                print(json.dumps(info), flush=True)
 
 
 if __name__ == "__main__":

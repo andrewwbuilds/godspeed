@@ -308,3 +308,148 @@ What the redesigned preset shows:
 
 Caveats: n = 3 per arm (MDE d = 1.62 at alpha 0.05, 1.97 with Holm), one preset, one model size,
 mock task only. Nothing here is called language; no candidate protocol was observed.
+
+## 8. Incentive structure ablation (AND-33, Experiment 2b)
+
+§7 closes on a claim about the incentive structure rather than about the task: on a preset where
+the information is demonstrably worth having (privileged oracle 0.609 vs no-comm 0.091
+food/listener/tick, scripted follower 0.771), independent survival rewards still produce silence,
+because an immobile speaker's own survival never depends on being heard. Experiment 2b tests that
+claim directly by adding two **declared inductive biases** and comparing them against the no-bias
+baseline under an otherwise identical bucket of arms, seeds, budget and analysis.
+
+The scope rule that makes this legitimate is CREW.md §11: an inductive bias is allowed when it is
+documented and compared against no bias. Both biased structures are labeled
+`TEAM REWARD (INDUCTIVE BIAS)` and `KIN REWARD (INDUCTIVE BIAS)` in
+`learning/config.py:STRUCTURE_LABELS`, in `learning/rewards.py`, in every Parquet table
+(`reward_structure` and `reward_structure_label` columns) and in every table of this section. A
+positive result is evidence about incentive structure, never about spontaneous emergence.
+
+### 8.1 The three structures
+
+| structure | what it adds to each agent's own survival reward | what it makes payable that the no-bias baseline cannot |
+|---|---|---|
+| `independent` (**INDEPENDENT REWARD (NO BIAS)**) | nothing | nothing: an agent's reward reads only its own transition, so a speaker that is not itself saved by its cue has no reason to emit one |
+| `team` (**TEAM REWARD (INDUCTIVE BIAS)**) | `team_weight` × the mean survival utility of the world's living agents | the listener's survival: the speaker is paid when anyone in the world lives, so its cue becomes instrumentally useful to itself |
+| `kin` (**KIN REWARD (INDUCTIVE BIAS)**) | `kin_weight` × the mean survival utility of the agent's living blood relatives (shared lineage root, self excluded) | the survival of descendants: an informed parent is paid when its own offspring reach the patch, so the cue is worth transmitting to kin specifically |
+
+"Survival utility" is the alive/death term only (`survival_utility` for a living agent,
+`-death_penalty` for one that died over the transition); the energy term stays individual. Neither
+bias can pay for speaking: no reward term reads the emitted message, and a message only ever costs
+energy, so any emission that appears is instrumentally motivated by the group term.
+
+Blood relations need a genealogy, and the contract deliberately gives the policy none
+(`contracts.Observation` carries no agent or lineage id, `StepInfo` carries `agent_id` but no
+parent). The lineage is therefore tracked **learning-side, in the reward only**:
+`learning/genealogy.py` keeps an agent-id → founder-root table and advances it from the mock
+state's `parent_id` (one documented mock-specific read; nothing about it reaches an observation).
+A `kin` run refuses to start without that table (`RewardConfig.kin_capacity`).
+
+### 8.2 The shared environment
+
+Kin weighting is vacuous when every agent is a founder and nothing is ever born, so the three
+structures run on `information_sharing_survival_inherit` (`mocks/tasks.py`, documented in
+`mocks/README.md`): byte-identical to `information_sharing_survival` except that the mock's
+existing reproduction rule is on (`reproduce_threshold` 2.2, `reproduce_cost` 0.6,
+`offspring_energy` 0.6). Everywhere else the preset, the role split, the patch, the decay and the
+communication cost are unchanged, and **all three structures share this one environment**, so the
+comparison is between reward structures only. No new mechanic was added for the reward: patch
+feeding and reproduction both already existed.
+
+### 8.3 Forced battery, held identical across structures
+
+Five arms per structure (the six of §2 collapsed to the ones that can bear on this question):
+`no_comm`, `random_messages`, `learned_recurrent`, `oracle_messages` (PRIVILEGED) and
+`frozen_symbol_head` (the artifact control). Per structure and arm: the intact evaluation, the
+seven causal interventions on `learned_recurrent`, CIC with its N1 permutation null, `H(m)` and
+the routine-symbol share beside it (§A3.6), and the four pre-registered contrasts. One Holm family
+covers all structures × contrasts, so the three structures share a single correction.
+
+Command (five shards, one per arm; each shard runs the three structures at n = 3):
+
+```
+~/.capy/work/run_exp2b.sh <arm>   # wraps:
+python -m experiments.exp2_comm run --arms <arm> \
+  --reward-structures independent team kin \
+  --task information_sharing_survival_inherit --out benchmarks/learning/results/exp2b \
+  --runs 3 --updates 600 --worlds 8 --rollout-len 64 --episodes 32 --horizon 128 --interventions
+python -m experiments.exp2_comm analyse --out benchmarks/learning/results/exp2b
+```
+
+Seeds are identical across structures (`7000 + 100 × arm-index + run`), and the run budget is
+1,228,800 agent-steps per run as in §7. At n = 3 per arm and structure the minimum detectable
+effect is d = 1.62 (two-sided alpha 0.05, 80% power) and d = 1.97 under the Holm family, so only a
+large effect is detectable; this is stated as a limit, not as a null result. The n = 10 campaign of
+the independent-reward arms remains gated on the compute decision and is not run here.
+
+### 8.4 Measured results (n = 3 per arm and structure)
+
+Every number below is `benchmarks/learning/results/exp2b/summary.parquet` (per-run means and
+95% CIs over runs) and `comm_stats.parquet`; the whole battery is in `analysis.md` beside them.
+
+**The environment still pays for information in all three structures** (the payoff, not the
+reward structure, sets this):
+
+| structure | oracle (PRIVILEGED) | no_comm | Hedges' g | Welch p |
+|---|---|---|---|---|
+| independent | 0.669 [0.624, 0.715] | 0.149 [0.108, 0.191] | 13.5 | 8e-05 |
+| team (BIAS) | 0.644 [0.601, 0.687] | 0.155 [0.127, 0.183] | 15.3 | 1e-04 |
+| kin (BIAS) | 0.670 [0.596, 0.744] | 0.181 [0.150, 0.211] | 9.8 | 2e-03 |
+
+**Reward structure did not produce functional signalling.** Food per listener per tick, per arm:
+
+| structure | no_comm | random_messages | learned_recurrent | frozen_symbol_head | learned vs no_comm (p, p_holm) |
+|---|---|---|---|---|---|
+| independent (NO BIAS) | 0.149 [0.108, 0.191] | 0.118 [0.085, 0.150] | 0.088 [0.076, 0.100] | 0.103 [0.095, 0.111] | -0.061 (0.09, 1.00) |
+| team (BIAS) | 0.155 [0.127, 0.183] | 0.133 [0.097, 0.169] | 0.122 [0.091, 0.153] | 0.138 [0.113, 0.163] | -0.033 (0.20, 1.00) |
+| kin (BIAS) | 0.181 [0.150, 0.211] | 0.110 [0.092, 0.129] | 0.104 [0.100, 0.108] | 0.150 [0.139, 0.160] | -0.077 (0.04, 0.44) |
+
+Causal battery on `learned_recurrent`, per structure ((iv) intact minus each intervention,
+food/listener/tick):
+
+| structure | removal | shuffle | substitution | delay 1/2/4/8 | CIC nats [ceiling] | I(m;x_priv) |
+|---|---|---|---|---|---|---|
+| independent | -0.0002 | -0.0001 | -0.0003 | -0.0005 … +0.0005 | 1.8e-05 [0.13] | 0.005 |
+| team | +0.0007 | -0.0001 | 0.0000 | -0.0001 … -0.0001 | 4.5e-06 [0.23] | 0.007 |
+| kin | +0.0002 | +0.0003 | 0.0000 | +0.0001 … +0.0004 | 4.9e-06 [0.16] | 0.006 |
+
+Nothing moves: no intervention on the learned arm costs a listener food or lifetime in any
+structure, CIC stays 3-4 orders of magnitude below its ceiling, no CIC flag survives, and no
+contrast survives Holm (H2.2 p_holm 1.00, H2.3 1.00, H2.4 1.00 in every structure).
+
+**The biases did change what agents emit, but not what listeners do with it.** Per-agent-tick
+emission rate on (iv): 0.0099 [0.004, 0.016] independent, 0.0221 [-0.002, 0.046] team,
+0.0139 [0.002, 0.026] kin; delivery rate 0.0275 [0.011, 0.044] / 0.0627 [-0.007, 0.133] /
+0.0402 [0.007, 0.074]. So the group terms raise emission roughly 1.4-2.2x on point estimates
+(CIs overlap), and none of that reaches the listener: no structure shows the coupling of message
+to movement that makes a protocol functional. The one large effect of a bias is on supply, not on
+comprehension.
+
+**The artifact control still fires the naive detectors.** `frozen_symbol_head` emits on 36-56% of
+agent-ticks (H(m) 2.4 nats, routine-symbol share 0.43-0.51) with CIC flags in 2 of 3 runs at a
+ceiling of ~2 nats, while its food is indistinguishable from no_comm in every structure. Emission
+statistics, CIC included, "detect signalling" in a network whose symbols carry nothing.
+
+### 8.5 What this answers, and what it does not
+
+Central question: does a documented incentive make functional signalling appear where independent
+rewards produce silence? **Measured answer: no, not at this scale.** A team reward (0.122) and a
+kin reward (0.104) leave the learned arm at or below its own no-comm baseline (0.155 / 0.181),
+with a flat intervention battery and CIC at noise. Two of three point estimates of the learned arm
+are *below* no-comm, and in the kin structure that deficit is nominally significant before
+correction (p = 0.037, p_holm = 0.44) — the honest reading is "no gain, possibly a cost of
+carrying a channel nobody reads", not "biases hurt".
+
+That is a negative result about incentive structure, and it is informative: paying an agent for
+its relatives' survival raises how much it speaks (1.4-2.2x) without raising how much its
+relatives gain, so the bottleneck in this system is on the listening side (credit assignment
+through a sparse arrival reward), not on the speaker's willingness. A bias that pays for talking
+cannot substitute for a learner that can attribute arrival to a cue.
+
+Limits, stated rather than smoothed: n = 3 per cell (MDE d = 1.62 at alpha 0.05, 1.97 under Holm,
+so only a large effect was detectable); one model size; one preset; mock task only; the kin arm's
+relatives come from a reproduction rule that changes population dynamics relative to §7 (which is
+why the `independent` structure is re-run here rather than borrowed from §7.6); H2.5 cross-play is
+not attempted. Nothing here is language; no candidate protocol was observed; and the reward
+structures are inductive biases, so they say nothing about whether unaided emergence would produce
+signalling at a larger budget.
