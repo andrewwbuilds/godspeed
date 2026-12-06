@@ -6,8 +6,7 @@ import jax
 import numpy as np
 import pytest
 
-from simulation import spec
-from simulation import env, fixtures
+from simulation import env, fixtures, spec
 from simulation.config import WorldConfig
 from tests.simulation.helpers import check_invariants
 

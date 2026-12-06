@@ -3,8 +3,7 @@
 import jax.numpy as jnp
 import numpy as np
 
-from simulation import spec
-from simulation import env, scenarios
+from simulation import env, scenarios, spec
 from tests.simulation.helpers import act
 
 AT, D, OR, SC = spec.ActionType, spec.Direction, spec.Orientation, spec.SpatialChannel

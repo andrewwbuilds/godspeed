@@ -4,8 +4,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from simulation import spec
-from simulation import scenarios
+from simulation import scenarios, spec
 from tests.simulation.helpers import act
 
 AT, D, OR, K = spec.ActionType, spec.Direction, spec.Orientation, spec.ItemKind

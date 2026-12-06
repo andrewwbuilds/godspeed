@@ -7,9 +7,9 @@ import numpy as np
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from simulation.types import AgentAction
 from simulation import env
 from simulation.config import WorldConfig
+from simulation.types import AgentAction
 from tests.simulation.helpers import check_invariants
 
 CFG = WorldConfig(height=16, width=16, max_agents=12, initial_agents=10, max_objects=24,

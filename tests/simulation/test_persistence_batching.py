@@ -6,13 +6,12 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from simulation import spec
-from simulation.types import WorldIntervention
-from simulation import env, fixtures, scenarios
+from simulation import env, fixtures, scenarios, spec
 from simulation.config import WorldConfig
 from simulation.events import events_to_records
 from simulation.persistence import load_checkpoint, save_checkpoint
 from simulation.snapshot import snapshot_to_dict
+from simulation.types import WorldIntervention
 
 CFG = WorldConfig(height=32, width=32, max_agents=32, initial_agents=16, max_objects=32,
                   initial_object_fraction=0.25, hazard_spawn_prob=0.05, hazard_duration=10)
