@@ -436,8 +436,18 @@ def detect_symbol_context_association(
     min_messages: int = 20,
     stratify_by_sender: bool = True,
 ) -> Finding | None:
-    em = emissions_with_context(store, vocab, context_name)
-    r = _association_test(em, alpha, n_perm, seed, min_messages, stratify_by_sender)
+    key = ("comm.assoc", vocab, alpha, n_perm, seed, context_name, min_messages, stratify_by_sender)
+    r = store.memo(
+        key,
+        lambda: _association_test(
+            emissions_with_context(store, vocab, context_name),
+            alpha,
+            n_perm,
+            seed,
+            min_messages,
+            stratify_by_sender,
+        ),
+    )
     if r is None:
         return None
     t, worlds, m = r
@@ -464,10 +474,22 @@ def detect_information_beyond_own_observation(
     min_messages: int = 20,
     range_radius: float | None = None,
 ) -> Finding | None:
-    rr = reception_responses(store, vocab, context_name, window, range_radius)
-    if rr.is_empty():
-        return None
-    r = _beyond_own_test(rr, alpha, n_perm, seed, min_messages)
+    def compute():
+        rr = reception_responses(store, vocab, context_name, window, range_radius)
+        return None if rr.is_empty() else _beyond_own_test(rr, alpha, n_perm, seed, min_messages)
+
+    key = (
+        "comm.beyond",
+        vocab,
+        alpha,
+        n_perm,
+        seed,
+        context_name,
+        window,
+        min_messages,
+        range_radius,
+    )
+    r = store.memo(key, compute)
     if r is None:
         return None
     t, worlds, m = r

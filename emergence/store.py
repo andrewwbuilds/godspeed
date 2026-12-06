@@ -79,6 +79,13 @@ class EventStore:
     allow_mixed_labels: bool = False
     segments: tuple[tuple[int, str, int | None], ...] | None = None
     _cache: dict[str, pl.DataFrame] = field(default_factory=dict, repr=False)
+    _memo: dict[Any, Any] = field(default_factory=dict, repr=False)
+
+    def memo(self, key: Any, fn):
+        """Cache a derived result on this read-only handle (e.g. shared sub-analyses)."""
+        if key not in self._memo:
+            self._memo[key] = fn()
+        return self._memo[key]
 
     # construction -------------------------------------------------------------------------
     @classmethod

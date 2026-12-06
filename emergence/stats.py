@@ -116,14 +116,21 @@ def conditional_mutual_information(x, y, z) -> float:
 # permutations
 def permutation_indices(n: int, n_perm: int, rng: np.random.Generator, strata=None) -> np.ndarray:
     """[n_perm, n] permutations; with ``strata`` values only move within their stratum."""
-    keys = rng.random((n_perm, n))
+    base = np.broadcast_to(np.arange(n, dtype=np.int64), (n_perm, n))
     if strata is None:
-        return np.argsort(keys, axis=1)
-    s, _ = encode(strata)
-    base = np.argsort(s, kind="stable")
-    order = np.argsort(s[None, :] + keys, axis=1)
+        return rng.permuted(base, axis=1)
+    s, k = encode(strata)
+    order = np.argsort(s, kind="stable")
+    bounds = np.searchsorted(s[order], np.arange(k + 1))
     out = np.empty((n_perm, n), dtype=np.int64)
-    out[:, base] = order
+    for a, b in zip(bounds[:-1], bounds[1:], strict=True):
+        idx = order[a:b]
+        if idx.size == 1:
+            out[:, idx] = idx
+        elif idx.size:
+            out[:, idx] = idx[
+                rng.permuted(np.broadcast_to(np.arange(idx.size), (n_perm, idx.size)), axis=1)
+            ]
     return out
 
 
