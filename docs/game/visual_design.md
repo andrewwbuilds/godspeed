@@ -146,3 +146,17 @@ has been computed. The stub screens show the legend and "No data yet".
 a pure camera projection applied to the terrain texture and to agent screen positions, so
 picking, culling, follow and region selection work unchanged. Elevation is conveyed by
 hillshade, not by vertical displacement.
+
+## 3D relief
+
+World → Layers → **3D Relief** projects the same terrain and agent positions into an
+orbitable orthographic diorama. Elevation is visually exaggerated. The renderer draws
+seven native biomes plus scrub and wetland when supplied by the fixture, softens cell
+boundaries, and shows the shoreline against a cutaway base. Agent markers retain their
+lineage colours. A click opens the shared inspector for an agent or a single tile.
+
+3D Relief is available for sessions that supply elevation. The synthetic client does so;
+a server stream can include packed `elevation` with the same `[H, W]` shape as `terrain`
+in its keyframe. The view uses the current resource layer, vegetation toggle and lineage
+filter. The map of **The First Basin** uses the same renderer with the native engine's
+seed-36 snapshot and dedicated resource legend. See [the atlas](../../tools/world-map/README.md).

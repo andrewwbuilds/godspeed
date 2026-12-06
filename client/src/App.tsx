@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import type { WorldRenderer } from './render/WorldRenderer';
 import type { Session } from './session';
 import { useUi, type Screen } from './state/store';
@@ -13,6 +13,8 @@ import { OverlayPanel } from './ui/OverlayPanel';
 import { Timeline } from './ui/Timeline';
 import { WorldView } from './ui/WorldView';
 import { installDebugHandle } from './debug';
+
+const ReliefView = lazy(() => import('./ui/ReliefView'));
 
 function screenFromHash(): Screen {
   const h = window.location.hash.replace('#', '');
@@ -45,7 +47,7 @@ function useKeyboard(session: Session, renderer: { current: WorldRenderer | null
           break;
         case 'i':
         case 'I':
-          ui.set({ projection: ui.projection === 'iso' ? 'topdown' : 'iso' });
+          ui.set({ projection: ui.relief || ui.projection !== 'iso' ? 'iso' : 'topdown', relief: false });
           break;
         case 'Escape':
           ui.select(null);
@@ -89,6 +91,7 @@ function useKeyboard(session: Session, renderer: { current: WorldRenderer | null
 export function App({ session }: { session: Session }) {
   const renderer = useRef<WorldRenderer | null>(null);
   const screen = useUi((s) => s.screen);
+  const relief = useUi((s) => s.relief);
   const ctx = useMemo(() => ({ session, renderer }), [session]);
   useKeyboard(session, renderer);
   useEffect(() => {
@@ -104,7 +107,7 @@ export function App({ session }: { session: Session }) {
         <NavRail />
         {screen === 'world' ? (
           <main className="world-screen" data-testid="screen-world">
-            <WorldView />
+            {relief ? <Suspense fallback={<div className="relief-loading" role="status">Loading terrain relief…</div>}><ReliefView /></Suspense> : <WorldView />}
             <Hud />
             <DataLabelBanner />
             <OverlayPanel />

@@ -18,10 +18,12 @@ export function OverlayPanel() {
   const setOverlay = useUi((s) => s.setOverlay);
   const lodMode = useUi((s) => s.lodMode);
   const projection = useUi((s) => s.projection);
+  const relief = useUi((s) => s.relief);
   const set = useUi((s) => s.set);
   useUi((s) => s.dataVersion);
   const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 820);
   const resourceTypes = session.model.world?.resourceTypes ?? [];
+  const hasElevation = session.model.world?.elevation != null;
   return (
     <section className={open ? 'overlays panel' : 'overlays panel collapsed'} aria-label="Overlays" data-testid="overlay-panel">
       <div className="panel-head">
@@ -34,7 +36,7 @@ export function OverlayPanel() {
         <div className="overlay-body">
           {TOGGLES.map((t) => (
             <label key={t.key} className="check">
-              <input type="checkbox" data-testid={`overlay-${t.key}`} checked={overlays[t.key]} onChange={(e) => setOverlay(t.key, e.target.checked)} />
+              <input type="checkbox" data-testid={`overlay-${t.key}`} checked={overlays[t.key]} disabled={relief && t.key !== 'vegetation' && t.key !== 'lineageFocus'} onChange={(e) => setOverlay(t.key, e.target.checked)} />
               <span>{t.label}</span>
             </label>
           ))}
@@ -55,7 +57,7 @@ export function OverlayPanel() {
           </label>
           <label className="field">
             <span className="label">detail</span>
-            <select data-testid="lod-mode" value={lodMode} onChange={(e) => set({ lodMode: e.target.value as LodMode })}>
+            <select data-testid="lod-mode" value={lodMode} disabled={relief} onChange={(e) => set({ lodMode: e.target.value as LodMode })}>
               <option value="auto">auto</option>
               <option value="detail">bodies</option>
               <option value="dots">dots</option>
@@ -63,15 +65,17 @@ export function OverlayPanel() {
             </select>
           </label>
           <div className="seg" role="group" aria-label="Projection">
-            <button type="button" className="btn btn-small" aria-pressed={projection === 'topdown'} data-testid="proj-topdown" onClick={() => set({ projection: 'topdown' })}>
+            <button type="button" className="btn btn-small" aria-pressed={!relief && projection === 'topdown'} data-testid="proj-topdown" onClick={() => set({ projection: 'topdown', relief: false })}>
               Top-down
             </button>
-            <button type="button" className="btn btn-small" aria-pressed={projection === 'iso'} data-testid="proj-iso" onClick={() => set({ projection: 'iso' })}>
+            <button type="button" className="btn btn-small" aria-pressed={!relief && projection === 'iso'} data-testid="proj-iso" onClick={() => set({ projection: 'iso', relief: false })}>
               Isometric
             </button>
-            <button type="button" className="btn btn-small" onClick={() => renderer.current?.fit()}>
-              Fit
+            <button type="button" className="btn btn-small" aria-pressed={relief} data-testid="proj-relief" disabled={!hasElevation}
+              title={hasElevation ? 'Orbit the terrain in 3D' : 'This session has no elevation layer'} onClick={() => set({ relief: true })}>
+              3D Relief
             </button>
+            {!relief ? <button type="button" className="btn btn-small" onClick={() => renderer.current?.fit()}>Fit</button> : null}
           </div>
         </div>
       ) : null}

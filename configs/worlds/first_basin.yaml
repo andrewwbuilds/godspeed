@@ -1,0 +1,13 @@
+# The First Basin, designed for the world map. Use with --seed 36.
+height: 128
+width: 128
+max_agents: 256
+initial_agents: 64
+resource_mode: clustered
+sea_level: 0.48
+mountain_level: 0.66
+snow_level: 0.82
+island_falloff: 1.05
+noise_base_cells: 6
+noise_octaves: 6
+num_rivers: 15

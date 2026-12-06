@@ -42,6 +42,7 @@ export interface UiState {
   overlays: Overlays;
   lodMode: LodMode;
   projection: Projection;
+  relief: boolean;
   reviewTick: number | null;
   stats: RenderStats;
   /** Bumped when model data the panels show has changed (throttled). */
@@ -63,6 +64,7 @@ export const useUi = create<UiState>((set) => ({
   overlays: { vegetation: true, resource: null, trails: true, effects: true, objects: true, grid: false, lineageFocus: false },
   lodMode: 'auto',
   projection: 'topdown',
+  relief: false,
   reviewTick: null,
   stats: { fps: 0, frameMsP50: 0, frameMsP95: 0, visible: 0, lod: 'dots', zoom: 1 },
   dataVersion: 0,
