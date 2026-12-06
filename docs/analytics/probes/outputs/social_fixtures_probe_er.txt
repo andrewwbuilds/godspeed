@@ -1,0 +1,12 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py er
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 9.3 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 3a. Leiden modularity of Erdos-Renyi G(n,m) graphs (SYNTHETIC; Guimera 2004 effect)
+n=1000 <k>=4: Q mean=0.540 (min 0.537, max 0.546), communities mean=37
+n=1000 <k>=10: Q mean=0.301 (min 0.299, max 0.308), communities mean=12
+n=10000 <k>=10: Q mean=0.300 (min 0.297, max 0.302), communities mean=16
+(section er took 8.5s)
+

@@ -1,0 +1,11 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py spatialw
+# date: 2026-12-05 (2026-12-06T01:15Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 101.2 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 2b. spatial confound with windowed time-shift null (SYNTHETIC)
+[no social preference] window=30: Q_obs=0.147 null mean=0.145 sd=0.0025 p=0.168 | weighted Q_obs=0.098 null mean=0.093 p=0.010 | S_obs=38.6 null mean=37.6 max=38.3 p=0.010
+[planted 50 leader-follower pairs] window=30: Q_obs=0.155 null mean=0.148 sd=0.0065 p=0.020 | weighted Q_obs=0.093 null mean=0.091 p=0.030 | S_obs=166.3 null mean=49.5 max=53.3 p=0.010
+(section spatialw took 100.1s)
+

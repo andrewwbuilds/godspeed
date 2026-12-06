@@ -1,0 +1,12 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py nbda
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 1.7 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 7. OADA (order-of-acquisition NBDA) fixtures, 3 independent diffusions per scenario (SYNTHETIC)
+[asocial, uniform baseline] no ILV: s_hat=0.10 LRT=0.02 p=0.443 | with distance-to-resource ILV: s_hat=0.00 LRT=0.00 p=0.5
+[social s=10] no ILV: s_hat=10.76 LRT=18.80 p=7.26e-06 | with distance-to-resource ILV: s_hat=9.59 LRT=16.41 p=2.55e-05
+[asocial, spatially graded baseline (near resource learns first)] no ILV: s_hat=4072.61 LRT=147.95 p=2.43e-34 | with distance-to-resource ILV: s_hat=0.00 LRT=0.00 p=0.5
+(section nbda took 0.9s)
+

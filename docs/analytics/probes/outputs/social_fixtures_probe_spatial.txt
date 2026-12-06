@@ -1,0 +1,15 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py spatial
+# date: 2026-12-05 (2026-12-06T01:13Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 1092.3 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 2. spatial confound: proximity graph from patch-attracted agents (SYNTHETIC)
+[no social preference] edges=12081 Q_obs=0.147 | rewire null Q mean=0.042 max=0.045 p=0.010 | time-shift null Q mean=0.135 sd=0.004 p=0.010
+[no social preference] weighted Q_obs=0.098 | time-shift null weighted Q mean=0.086 sd=0.0011 p=0.010
+[no social preference] strongest-partner S_obs=38.6 | time-shift null S mean=37.5 max=38.3 p=0.010
+[planted 50 leader-follower pairs] edges=12218 Q_obs=0.155 | rewire null Q mean=0.040 max=0.044 p=0.010 | time-shift null Q mean=0.130 sd=0.005 p=0.010
+[planted 50 leader-follower pairs] weighted Q_obs=0.093 | time-shift null weighted Q mean=0.080 sd=0.0011 p=0.010
+[planted 50 leader-follower pairs] strongest-partner S_obs=166.3 | time-shift null S mean=39.0 max=45.3 p=0.010
+(section spatial took 1091.4s)
+

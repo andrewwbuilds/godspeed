@@ -1,0 +1,12 @@
+# command: uv run -q --with numpy --with scipy python docs/analytics/probes/mi_estimators_probe.py null
+# date: 2026-12-05 (2026-12-06T01:24Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 82.0 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+SYNTHETIC | seed=20261206 | false-positive rate of 'statistic > 95th pct of null (B=1000)' under independence; 400 runs per cell; N=2000 ticks
+persistence stay=0.0: FPR iid-time-permutation=0.058, circular-shift=0.055
+persistence stay=0.9: FPR iid-time-permutation=1.000, circular-shift=0.062
+persistence stay=0.98: FPR iid-time-permutation=1.000, circular-shift=0.092
+P(>=7 of 10 runs exceed own 95th pct | all null, p=0.05) = 8.20e-08
+P(>=1 of 10 runs exceed | p=0.05) = 0.401

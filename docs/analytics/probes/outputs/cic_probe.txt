@@ -1,0 +1,8 @@
+# command: uv run -q --with numpy --with scipy python docs/analytics/probes/cic_probe.py
+# date: 2026-12-05 (2026-12-06T00:52Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 0.5 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+SYNTHETIC seed=20261208 listening: CIC(speaker uniform)=1.5788  CIC(speaker deterministic)=0.0000  CIC(speaker 94% one symbol)=0.1887  shuffle-KL(empirical marginal=uniform)=3.3096  nats
+SYNTHETIC seed=20261208 ignoring: CIC(speaker uniform)=0.0000  CIC(speaker deterministic)=0.0000  CIC(speaker 94% one symbol)=-0.0000  shuffle-KL(empirical marginal=uniform)=0.0000  nats

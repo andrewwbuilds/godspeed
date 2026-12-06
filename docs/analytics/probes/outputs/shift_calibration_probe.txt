@@ -1,0 +1,8 @@
+# command: uv run --python 3.11 --with numpy python docs/analytics/probes/shift_calibration_probe.py
+# date: 2026-12-05 (2026-12-06T00:55Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 117.0 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+T=300 switch rate=0.01 (mean sojourn 100 ticks), 20 worlds: share p<0.05 strongest-partner S=1.00, total co-location=0.00
+T=3000 switch rate=0.01 (mean sojourn 100 ticks), 20 worlds: share p<0.05 strongest-partner S=0.20, total co-location=0.00

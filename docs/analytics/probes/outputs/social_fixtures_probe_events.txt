@@ -1,0 +1,11 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py events
+# date: 2026-12-05 (2026-12-06T00:55Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 4.7 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 1. edge aggregation from SYNTHETIC give events (this machine)
+events=1,000,000 agents=1,000: polars group_by 0.14s -> 993,830 windowed edges; duckdb 0.11s -> 993,830; igraph build one window (9,906 edges) 0.004s
+events=10,000,000 agents=10,000: polars group_by 1.47s -> 9,994,038 windowed edges; duckdb 0.94s -> 9,994,038; igraph build one window (100,382 edges) 0.039s
+(section events took 3.7s)
+

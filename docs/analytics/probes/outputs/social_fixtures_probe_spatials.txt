@@ -1,0 +1,12 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py spatials
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 268.2 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 2d. co-located identity-swap null (permute agents among those in the same patch at each tick) (SYNTHETIC)
+[no social preference] S_obs=38.6 null mean=32.1 max=32.7 p=0.010
+[planted 50 leader-follower pairs] S_obs=166.3 null mean=36.3 max=37.2 p=0.010
+calibration, 10 independent no-social worlds, B=50: share p<0.05 = 1.00; p-values=[0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02]
+(section spatials took 267.4s)
+

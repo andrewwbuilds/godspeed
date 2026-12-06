@@ -1,0 +1,19 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py speed
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 4.2 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 3c. community detection speed and accuracy on planted partition (SYNTHETIC; this machine, os.cpu_count()=2)
+n=1000 m=7507 blocks=10
+  networkx.louvain   time=0.081s communities=10 Q=0.572 NMI=1.000
+  igraph.multilevel  time=0.005s communities=10 Q=0.572 NMI=1.000
+  igraph.leiden      time=0.005s communities=10 Q=0.572 NMI=1.000
+  leidenalg          time=0.075s communities=10 Q=0.572 NMI=1.000
+n=10000 m=74125 blocks=100
+  networkx.louvain   time=1.166s communities=96 Q=0.656 NMI=0.993
+  igraph.multilevel  time=0.060s communities=97 Q=0.656 NMI=0.994
+  igraph.leiden      time=0.053s communities=98 Q=0.656 NMI=0.996
+  leidenalg          time=0.984s communities=98 Q=0.656 NMI=0.996
+(section speed took 3.2s)
+

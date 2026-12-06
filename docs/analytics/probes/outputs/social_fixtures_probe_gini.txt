@@ -1,0 +1,15 @@
+# command: uv run --python 3.11 --with numpy --with scipy --with networkx==3.6.1 --with igraph --with leidenalg --with pynauty --with scikit-learn --with polars --with duckdb python docs/analytics/probes/social_fixtures_probe.py gini
+# date: 2026-12-05 (2026-12-06T01:22Z UTC)
+# machine: nproc=2; free -g: total 7 GB, used 0 GB, free 4 GB
+# wall: 1.6 s; exit: 0
+# SYNTHETIC: everything below is synthetic fixture output.
+#
+## 5b. Gini small-sample bias, lognormal(sigma=1) (SYNTHETIC); true G = 2*Phi(1/sqrt2)-1 = 0.5205
+n=5: mean plug-in G=0.3846  mean n/(n-1)-corrected=0.4808
+n=10: mean plug-in G=0.4470  mean n/(n-1)-corrected=0.4967
+n=30: mean plug-in G=0.4931  mean n/(n-1)-corrected=0.5101
+n=100: mean plug-in G=0.5114  mean n/(n-1)-corrected=0.5166
+n=1000: mean plug-in G=0.5196  mean n/(n-1)-corrected=0.5202
+one n=30 sample: corrected G=0.5184, 95% percentile bootstrap CI=(0.3713, 0.5987)
+(section gini took 0.7s)
+
