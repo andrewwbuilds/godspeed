@@ -699,22 +699,31 @@ def shuffle_targets(src: np.ndarray, dst: np.ndarray, n_perm: int, rng) -> np.nd
     m = src.size
     if m == 0:
         return np.empty((n_perm, 0), dtype=np.int64)
-    out = dst[S.permutation_indices(m, n_perm, rng)]
+    out = np.ascontiguousarray(dst[S.permutation_indices(m, n_perm, rng)])
     if m < 2:
         return out
     flat = out.reshape(-1)
     srcf = np.tile(src, n_perm)
-    for _ in range(100):
+    for _ in range(50):
         bad = np.nonzero(flat == srcf)[0]
         if bad.size == 0:
             break
         j = (bad // m) * m + rng.integers(0, m, bad.size)
-        ok = (flat[j] != srcf[bad]) & (flat[bad] != srcf[j]) & ~np.isin(j, bad)
+        ok = (flat[j] != srcf[bad]) & (flat[bad] != srcf[j]) & (j != bad) & ~np.isin(j, bad)
         _, first = np.unique(j, return_index=True)
         keep = np.zeros(bad.size, dtype=bool)
         keep[first] = True
         bad, j = bad[ok & keep], j[ok & keep]
         flat[bad], flat[j] = flat[j], flat[bad].copy()
+    for pos in np.nonzero(flat == srcf)[0]:  # hard cases: swap within the row until it is clean
+        row = (pos // m) * m
+        val = flat[row : row + m]
+        for _ in range(m * 4):
+            k = int(rng.integers(0, m))
+            c = pos - row
+            if val[k] != srcf[pos] and val[c] != src[k]:
+                val[c], val[k] = val[k], val[c]
+                break
     return out
 
 
@@ -740,21 +749,31 @@ def count_matrices(src: np.ndarray, dst: np.ndarray, n: int, symmetric: bool) ->
     return w
 
 
-def spectral_modularity(w: np.ndarray) -> np.ndarray:
+def spectral_modularity(w: np.ndarray, max_bytes: int = 1 << 27) -> np.ndarray:
     """Modularity of the leading-eigenvector bisection (Newman 2006) for [..., N, N] weights.
 
-    Batched and deterministic; 0 when the modularity matrix has no positive eigenvalue.
+    Batched and deterministic; 0 when the modularity matrix has no positive eigenvalue. Work is
+    chunked over the leading axis so peak extra memory stays near ``max_bytes`` for large N
+    (eigh is O(N^3) per matrix, so cost grows fast with the number of agents in a world).
     """
     w = np.asarray(w, dtype=np.float64)
-    k = w.sum(-1)
-    two_m = k.sum(-1)
-    safe = np.where(two_m > 0, two_m, 1.0)
-    b = w - k[..., :, None] * k[..., None, :] / safe[..., None, None]
-    with _single_thread_blas():
-        vals, vecs = np.linalg.eigh(b)
-    s = np.where(vecs[..., :, -1] >= 0, 1.0, -1.0)
-    q = np.einsum("...i,...ij,...j->...", s, b, s) / (2 * safe)
-    return np.where((vals[..., -1] > 1e-9) & (two_m > 0), q, 0.0)
+    if w.ndim == 2:
+        return spectral_modularity(w[None], max_bytes)[0]
+    p, n = w.shape[0], w.shape[-1]
+    per = max(8, int(max_bytes // max(1, 8 * n * n)))
+    out = np.empty(p, dtype=np.float64)
+    for a in range(0, p, per):
+        block = w[a : a + per]
+        k = block.sum(-1)
+        two_m = k.sum(-1)
+        safe = np.where(two_m > 0, two_m, 1.0)
+        b = block - k[..., :, None] * k[..., None, :] / safe[..., None, None]
+        with _single_thread_blas():
+            vals, vecs = np.linalg.eigh(b)
+        sgn = np.where(vecs[..., :, -1] >= 0, 1.0, -1.0)
+        q = np.einsum("...i,...ij,...j->...", sgn, b, sgn) / (2 * safe)
+        out[a : a + per] = np.where((vals[..., -1] > 1e-9) & (two_m > 0), q, 0.0)
+    return out
 
 
 def _dense(df: pl.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

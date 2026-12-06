@@ -597,7 +597,7 @@ def summary(
 
 
 def detect_lineage_extinctions(
-    store: EventStore, *, vocab: Vocabulary = DEFAULT_VOCAB, max_findings: int = 50, **_: Any
+    store: EventStore, *, vocab: Vocabulary = DEFAULT_VOCAB, max_findings: int = 10, **_: Any
 ) -> list[Finding] | None:
     """Pipeline adapter: observed-event extinction findings, or None without birth data."""
     g = build(store, vocab)

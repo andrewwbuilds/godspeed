@@ -70,7 +70,8 @@ def detectors(modules=DOMAIN_MODULES):
             mod = importlib.import_module(name)
         except ModuleNotFoundError:
             continue
-        out.extend(getattr(mod, "DETECTORS", ()))
+        found = getattr(mod, "DETECTORS", ())
+        out.extend(found.values() if isinstance(found, dict) else found)
     return out
 
 
