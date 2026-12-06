@@ -1,8 +1,10 @@
 # Integrating with the world simulation
 
 Audience: Engineer 2 (learning) and Engineer 3 (game engine, visualisation,
-analytics). Contract definitions are in `contracts/` (see
-[contracts/README.md](../../contracts/README.md)).
+analytics). The engine's native interface types are in `simulation/spec.py`
+and `simulation/types.py` (see [interface.md](interface.md)). Alignment with
+the shared CONTRACT_V0 in `contracts/` (Engineer 2's proposal) is tracked in
+interface.md and will be delivered as an adapter plus a separate contracts PR.
 
 ## Install and run
 
@@ -24,7 +26,7 @@ from simulation.config import WorldConfig, load_config
 
 cfg = load_config("configs/worlds/medium_64.yaml")       # static, hashable
 state = env.reset(cfg, jax.random.PRNGKey(seed))
-obs = env.observe(cfg, state)                            # contracts.types.Observation
+obs = env.observe(cfg, state)                            # simulation.types.Observation
 state, tr, events, births = env.step(cfg, state, actions, key)
 ```
 
@@ -35,14 +37,14 @@ state, tr, events, births = env.step(cfg, state, actions, key)
   You can also write your own scan around `simulation.env._step` and
   `simulation.observe.observe` (both are pure functions).
 * **Shapes**: `env.observation_spec(cfg)` returns exact shapes and dtypes.
-  Channel and feature layouts are the enums in `contracts/spec.py`.
+  Channel and feature layouts are the enums in `simulation/spec.py`.
 * **Masks**: `obs.action_mask.action_type[A, 15]`,
   `direction[A, 15, 5]` (given type), `parameter[A, 15, 8]` (given type) and
   `target[A, Ka]`. Dead slots allow NO_OP only, so a categorical never sees an
   all-false row. Masks use only observable information. The simulation still
   validates everything, and invalid attempts fail with `action_success=False`
   and pay their attempt cost.
-* **Rewards and termination** (`contracts.types.Transition`):
+* **Rewards and termination** (`simulation.types.Transition`):
   * `died[i]`: the agent in slot i before the step is dead. Terminate its
     trajectory and don't bootstrap.
   * `born[i]`: a new agent occupies slot i. Start a fresh trajectory and
@@ -83,7 +85,7 @@ state, tr, events, births = env.step(cfg, state, actions, key)
   `simulation.events.events_to_records(events)` converts the valid rows to
   dicts. The row layout and payload meanings are in the
   `simulation/events.py` docstring.
-* **Interventions**: build a `contracts.types.WorldIntervention`, then call
+* **Interventions**: build a `simulation.types.WorldIntervention`, then call
   `env.apply_intervention(cfg, state, iv)`. It is validated host-side and
   raises `ValueError` if malformed. A `scheduled_tick` at or before the
   current tick applies immediately. A future tick applies at the start of that

@@ -49,7 +49,7 @@ from simulated physics, for example:
 | Decision | Choice | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
 | Space | Discrete grid, one agent and at most one object per tile | Continuous positions (JaxLife) | Exact collision rules, cheap O(1) occupancy lookup, deterministic resolution, simple masks. |
-| Data layout | Structure of arrays in `NamedTuple` PyTrees | Flax `struct.dataclass`, chex | No extra dependency for `contracts/`, and works natively with vmap, jit and Orbax. |
+| Data layout | Structure of arrays in `NamedTuple` PyTrees | Flax `struct.dataclass`, chex | No extra dependency, and works natively with vmap, jit and Orbax. |
 | Capacity | Fixed `max_agents` / `max_objects` with alive masks | Dynamic arrays | No recompilation when the population changes. |
 | Neighbour search | Scatter into occupancy grids, then fixed-window gather (11x11) and `top_k` | Pairwise distances, spatial hashing | O(A * V^2) instead of O(A^2). The grid is already the hash. |
 | Conflict resolution | A fresh random priority permutation each tick, from the world RNG | Slot order, fixed agent ids | Slot order would let array position decide outcomes (an exploitable ordering). A random per-tick permutation is fair and reproducible from the seed. |

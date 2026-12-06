@@ -7,6 +7,7 @@ primitive physics and biology. No civilisation mechanics are scripted.
 | --- | --- |
 | [architecture.md](architecture.md) | Design, decisions and alternatives, tick semantics, rules |
 | [integration.md](integration.md) | How Engineers 2 and 3 use the API |
+| [interface.md](interface.md) | Native types and their relation to CONTRACT_V0 |
 | [benchmarks.md](benchmarks.md) | Measured throughput |
 | [limitations.md](limitations.md) | Known limitations and open issues |
 | [plan.md](plan.md) | Milestones and acceptance criteria |
