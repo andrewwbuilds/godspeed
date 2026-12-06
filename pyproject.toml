@@ -33,10 +33,28 @@ server = [
     "orjson",
     "msgpack",
 ]
-analytics = ["polars", "duckdb", "scipy", "networkx", "scikit-learn"]
+analytics = [
+    "polars>=1.20",
+    "duckdb>=1.1",
+    "scipy>=1.11",
+    "networkx>=3.2",
+    "scikit-learn>=1.4",
+    "python-igraph>=0.11",
+    "leidenalg>=0.10",
+]
 
 [tool.setuptools]
-packages = ["contracts", "mocks", "agents", "learning", "experiments", "server", "emergence"]
+packages = [
+    "contracts",
+    "mocks",
+    "mocks.analytics_fixtures",
+    "agents",
+    "learning",
+    "experiments",
+    "server",
+    "emergence",
+]
+
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
