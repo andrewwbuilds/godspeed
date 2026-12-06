@@ -167,21 +167,19 @@ def build(root: str, arm: str, task: str) -> str:
             verdict = f"clause met at {top} updates (train success {top_mean:.3f})"
         elif rising:
             verdict = (
-                "budget artefact: success is still rising at {} updates ({} -> {} updates "
-                "delta {:+.3f} per run, 95 % CI over the {} paired seeds [{:+.3f}, {:+.3f}])".format(
-                    top, penult, top, d_mean, len(delta), d_lo, d_hi
-                )
+                f"budget artefact: success is still rising at {top} updates "
+                f"({penult} -> {top} delta {d_mean:+.3f} per run, 95 % CI over the "
+                f"{len(delta)} paired seeds [{d_lo:+.3f}, {d_hi:+.3f}])"
             )
         else:
             verdict = (
-                "real limit: success is flat at {} updates and far below the clause ({} -> {} "
-                "updates delta {:+.3f} per run, 95 % CI over the {} paired seeds "
-                "[{:+.3f}, {:+.3f}]; top-rung mean {:.3f})".format(
-                    top, penult, top, d_mean, len(delta), d_lo, d_hi, top_mean
-                )
+                f"real limit: success is flat at {top} updates and far below the clause "
+                f"({penult} -> {top} delta {d_mean:+.3f} per run, 95 % CI over the "
+                f"{len(delta)} paired seeds [{d_lo:+.3f}, {d_hi:+.3f}]; "
+                f"top-rung mean {top_mean:.3f})"
             )
         lines += [
-            f"- Per-seed train success by budget: "
+            "- Per-seed train success by budget: "
             + "; ".join(
                 f"{u} updates " + ", ".join(f"{s:.3f}" for s in by_budget[u])
                 for u in sorted(by_budget)
