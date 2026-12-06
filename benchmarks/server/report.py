@@ -160,7 +160,24 @@ def branching(doc: dict[str, Any]) -> str:
     return f"{header(doc)}\n\nMedians over repeats, client-observed HTTP latency:\n\n{t}"
 
 
-RENDER = {"bench_ticks": ("Tick throughput (bench_ticks.py)", ticks),
+def mock_jax(doc: dict[str, Any]) -> str:
+    rows = [[r["task"], r["policy"], str(r["map"]), str(r["population"]),
+             f(r["ticks_per_s_median"]),
+             ", ".join(f"{v:,.0f}" for v in r["ticks_per_s_all"]),
+             f(r["first_init_s"], 2), f(r["checkpoint_s"] * 1000, 1),
+             f"{r['checkpoint_bytes'] / 1000:,.1f}"] for r in doc["rows"]]
+    t = table(["task", "policy", "map", "pop", "ticks/s median", "ticks/s runs",
+               "first init s (JIT)", "checkpoint ms", "checkpoint KB"], rows)
+    return (f"_{doc['data_label']} mock_jax data (Engineer 2's JAX mock gridworld). "
+            f"`{doc['command']}`, seed {doc['seed']}, {doc['ticks_per_repeat']} ticks per repeat, "
+            f"{doc['repeats']} repeats. One world per step through the HTTP API, no stream "
+            f"clients._\n\n"
+            f"_First init includes XLA compilation of reset/step for that env config; later "
+            f"worlds with the same config reuse the compiled functions._\n\n{t}")
+
+
+RENDER = {"mock_jax": ("mock_jax adapter throughput (bench_mock_jax.py)", mock_jax),
+          "bench_ticks": ("Tick throughput (bench_ticks.py)", ticks),
           "bench_snapshot": ("Snapshot and stream bandwidth (bench_snapshot.py)", snapshot),
           "bench_events": ("Event store (bench_events.py)", events),
           "bench_branching": ("Checkpoints and branching (bench_branching.py)", branching)}

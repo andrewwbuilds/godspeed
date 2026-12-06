@@ -343,9 +343,43 @@ produces `status: "unavailable"`; exceptions produce `status: "error"`. The serv
 
 ## Measured performance
 
-See [benchmarks/server/README.md](../../benchmarks/server/README.md) for commands and full
-tables. All numbers there were measured on this project's 4 vCPU / 16 GB cloud VM with the
-fixture adapter (SYNTHETIC) and are not representative of other hardware.
+All numbers were measured on this project's 4 vCPU / 16 GB cloud VM with the SYNTHETIC fixture
+adapter unless stated, by the scripts in [benchmarks/server/](../../benchmarks/server/README.md)
+(commands, full tables and raw JSON there). They say how the server performs, not how the
+simulation behaves, and are not representative of other hardware.
+
+| measurement | result |
+|---|---|
+| tick rate, map 64/pop 64, fixture | 845 ticks/s with no client, 686 with 1 WS client, 411 with 10 uncompressed clients; tick rate is set by `tick_rate_hz` and independent of clients |
+| slow client (200 ms/message) | tick rate unchanged within noise; the slow client gets ~5 msg/s at keyframes, its queue is dropped and replaced by a keyframe |
+| keyframe (map 64/pop 64, 128 agents) | 17.8 KB; map 128/pop 256: 54.7 KB; map 256/pop 1024: ~187 KB |
+| stream bandwidth, 1 client | 16.4 KB/tick (64/64), 60.7 KB/tick (128/256), 240 KB/tick (256/1024 early phase) = 1.3 / 4.9 / 19.2 Mbit/s at 10 ticks/s |
+| encodings, same payloads | JSON+base64 (shipped) 240 KB/tick; msgpack with raw bytes 186 (-22%); plain JSON number lists 427 (+78%, 2.9x slower to encode); zlib-6 or a context-takeover deflate stream 94 (-61%) |
+| event store | 858k fixture rows/s including the Parquet flush (5.0 bytes/row, snappy); DuckDB over 1M rows in 20 files: 53 ms for `event_type` + 10% tick range (count + page) |
+| checkpoint / restore / fork | 5.6-8.7 / 6.5-9.6 / 5.9-10.5 ms through HTTP (50 KB-701 KB) for map 64-256; restored and forked keyframes are array-identical to the checkpoint's |
+| mock_jax adapter | 662 ticks/s at 16x16/pop 8, 534 at 64x64/pop 64 (random), 185 with the heuristic baseline, 20 at 128x128/256 slots; first init of a new env config includes XLA compilation (~0.6-1.0 s) |
+
+Findings that shaped the implementation:
+
+* **Framing stays JSON + base64 typed arrays.** Raw msgpack saves ~22% of bytes but compression
+  saves 61%, so the wire format is not the lever; compressing in the transport (or clamping
+  browser tick rates) is.
+* **permessage-deflate belongs off the event loop.** In the benchmark, 10 WebSocket clients with
+  per-message deflate at maximum tick rate push `GET /worlds/{id}` p95 into seconds (the same
+  clients uncompressed stay at ~5 ms). The server compresses on the uvicorn event loop because
+  the stdlib websocket transport has no off-loop compression; deploy behind a proxy that
+  negotiates compression, or keep browser tick rates bounded.
+* **Drop-to-keyframe now encodes at most one keyframe per tick.** The keyframe payload is cached
+  per render tick and the envelope is composed around it, so an overflow costs one cached
+  keyframe encode at most, and the keyframe carries a current `seq` (before this, `seq` advanced
+  twice per tick and each overflow re-encoded the whole keyframe, which showed up as HTTP p95
+  spikes while a slow client was attached).
+* **Backpressure counters are cumulative** (`stats.dropped_messages`, `stats.keyframes_sent`):
+  they count every message dropped and every keyframe sent since the world started, not only for
+  currently connected clients.
+* **Small maps resend the resource grid.** Below roughly 128x128 the 25% change threshold in the
+  delta encoder is crossed every tick early in a world, so deltas carry the whole quantised
+  resource grid. Documented, not fixed: it is cheap at those sizes and avoids per-cell noise.
 
 ## Known limitations
 

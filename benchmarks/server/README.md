@@ -329,6 +329,30 @@ agents. Restored and forked keyframes were array-identical to the keyframe at ch
 all 18 cells. At ~8 ms per checkpoint a world can be checkpointed every tick without
 affecting tick rate materially (compare `last_tick_ms` of 1.1-3.9 ms in `bench_ticks.py`).
 
+
+### `bench_mock_jax.py` - mock_jax adapter throughput
+
+Same HTTP path as the other benchmarks but `adapter=mock_jax`: Engineer 2's pure-JAX mock
+gridworld stepped inside the world's worker thread (one unbatched `jax.jit` step plus the host
+transfer of the state used for events and the render view), with `agents.baselines` policies.
+300 ticks per repeat, 3 repeats, seed 0.
+
+| task | policy | map | pop | ticks/s median | ticks/s runs | first init s (JIT) | checkpoint ms | checkpoint KB |
+|---|---|---|---|---|---|---|---|---|
+| food_collection | random | 16 | 8 | 662.5 | 708, 662, 639 | 0.96 | 9.6 | 12.3 |
+| food_collection | random | 64 | 64 | 534.3 | 502, 545, 534 | 0.64 | 7.8 | 54.7 |
+| food_collection | heuristic | 64 | 64 | 184.7 | 168, 185, 188 | 0.01 | 29.4 | 54.7 |
+| reproduction | random | 64 | 64 | 26.4 | 26, 26, 22 | 0.73 | 17.9 | 132.6 |
+| food_collection | random | 128 | 256 | 20.2 | 20, 20, 20 | 0.74 | 17.9 | 195.9 |
+
+Rows: `reproduction` at pop 64 gets 256 slots (the mock's 4x reproduction slots), and 128/256
+means 256 slots. Direct profiling of the adapter (not through HTTP) puts the cost where the
+size of the state is: 2.6 ms/tick at 64 slots (0.8 ms env.step, 0.7 ms policy) against ~45 ms at
+256 slots (`reproduction` 256 slots 44.7 ms, `food_collection` 128x128/256 slots 39.8 ms), i.e.
+the mock's per-tick work grows with slots and this CPU's XLA dispatch dominates. It is a
+development mock, so these rates are a statement about the mock and this machine, not about
+Engineer 1's simulation.
+
 ## Recommendation: no msgpack or binary framing yet
 
 From the snapshot table:

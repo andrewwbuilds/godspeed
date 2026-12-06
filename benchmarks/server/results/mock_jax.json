@@ -1,0 +1,90 @@
+{
+ "benchmark": "mock_jax",
+ "data_label": "SYNTHETIC",
+ "seed": 0,
+ "ticks_per_repeat": 300,
+ "repeats": 3,
+ "command": "benchmarks/server/bench_mock_jax.py",
+ "machine": {
+  "cpu_count": 4,
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.39",
+  "python": "3.11.17"
+ },
+ "rows": [
+  {
+   "task": "food_collection",
+   "policy": "random",
+   "map": 16,
+   "population": 8,
+   "first_init_s": 0.958,
+   "ticks_per_s_median": 662.5,
+   "ticks_per_s_all": [
+    708.4,
+    662.5,
+    638.9
+   ],
+   "checkpoint_s": 0.0096,
+   "checkpoint_bytes": 12306
+  },
+  {
+   "task": "food_collection",
+   "policy": "random",
+   "map": 64,
+   "population": 64,
+   "first_init_s": 0.64,
+   "ticks_per_s_median": 534.3,
+   "ticks_per_s_all": [
+    501.6,
+    544.8,
+    534.3
+   ],
+   "checkpoint_s": 0.0078,
+   "checkpoint_bytes": 54692
+  },
+  {
+   "task": "food_collection",
+   "policy": "heuristic",
+   "map": 64,
+   "population": 64,
+   "first_init_s": 0.007,
+   "ticks_per_s_median": 184.7,
+   "ticks_per_s_all": [
+    167.9,
+    184.7,
+    188.5
+   ],
+   "checkpoint_s": 0.0294,
+   "checkpoint_bytes": 54701
+  },
+  {
+   "task": "reproduction",
+   "policy": "random",
+   "map": 64,
+   "population": 64,
+   "first_init_s": 0.733,
+   "ticks_per_s_median": 26.4,
+   "ticks_per_s_all": [
+    26.5,
+    26.4,
+    22.2
+   ],
+   "checkpoint_s": 0.0179,
+   "checkpoint_bytes": 132619
+  },
+  {
+   "task": "food_collection",
+   "policy": "random",
+   "map": 128,
+   "population": 256,
+   "first_init_s": 0.741,
+   "ticks_per_s_median": 20.2,
+   "ticks_per_s_all": [
+    20.4,
+    20.2,
+    20.0
+   ],
+   "checkpoint_s": 0.0179,
+   "checkpoint_bytes": 195942
+  }
+ ]
+}

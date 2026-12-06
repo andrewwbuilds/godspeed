@@ -149,3 +149,42 @@ def test_events_payload_columns():
     cols = msgs[1]["payload"]["events"]
     assert cols["agent_id"] == [1, 2] and cols["target_id"] == [None, None]
     assert cols["row"] == [None, None]
+
+
+def test_backpressure_counters_are_cumulative_and_keyframe_encoded_once_per_tick():
+    sim, pol, hub = _hub_world()
+    slow, _ = hub.subscribe(None, None)
+    slow.drain()
+    hub.configure("br-x", True, "SYNTHETIC")
+    for _ in range(40):
+        r = sim.step(pol.act(sim.observe()))
+        hub.publish_tick(sim.render_state(), r.events, r.births)
+    stats = hub.stats()
+    assert stats["dropped_messages"] > 0 and stats["keyframes_sent"] >= 2
+    hub.unsubscribe(slow)
+    assert hub.stats()["dropped_messages"] == stats["dropped_messages"]
+    assert hub.stats()["keyframes_sent"] == stats["keyframes_sent"]
+    hub.configure("br-y", True, "SYNTHETIC")
+    hub.subscribe(None, None)
+    assert hub.stats()["keyframes_sent"] == stats["keyframes_sent"] + 1
+    assert hub.stats()["dropped_messages"] == stats["dropped_messages"]
+    # one keyframe payload encode per tick regardless of how many clients overflow
+    sim2, pol2, hub2 = _hub_world()
+    clients = [hub2.subscribe(None, None)[0] for _ in range(5)]
+    for c in clients:
+        c.drain()
+    hub2.messages = 0
+    hub2.encode_seconds = 0.0
+    import orjson
+
+    ticks = 20
+    for _ in range(ticks):
+        r = sim2.step(pol2.act(sim2.observe()))
+        hub2.publish_tick(sim2.render_state(), r.events, r.births)
+    assert hub2.messages == 2 * ticks
+    for c in clients:
+        assert c.keyframes >= 1
+        for _, data in c.drain():
+            env = orjson.loads(data)
+            assert env["kind"] in ("snapshot", "delta", "events")
+    assert all(c.dropped > 0 for c in clients)

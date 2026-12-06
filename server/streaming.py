@@ -139,9 +139,11 @@ class ClientQueue:
     def _put(self, seq: int, data: bytes) -> None:
         if len(self.items) >= self.maxsize:
             self.dropped += len(self.items)
+            self.hub.dropped_total += len(self.items)
             self.items.clear()
             self.items.append(self.hub._keyframe_locked())
             self.keyframes += 1
+            self.hub.keyframes_total += 1
         else:
             self.items.append((seq, data))
         self._wake()
@@ -176,7 +178,9 @@ class StreamHub:
         self.data_label = "SYNTHETIC"
         self.status: dict[str, Any] = {}
         self.latest: RenderState | None = None
-        self._kf_cache: tuple[int, bytes] | None = None
+        self._kf: tuple[int, bytes | None] | None = None
+        self.dropped_total = 0
+        self.keyframes_total = 0
         self.messages = 0
         self.bytes_encoded = 0
         self.encode_seconds = 0.0
@@ -185,35 +189,51 @@ class StreamHub:
         with self.lock:
             self.branch_id, self.mock, self.data_label = branch_id, mock, data_label
 
-    def _envelope(self, seq: int, tick: int, kind: str, payload: dict[str, Any]) -> bytes:
+    def _encode(self, payload: Any) -> bytes:
         t0 = time.perf_counter()
-        data = orjson.dumps({
-            "schema_version": STREAM_SCHEMA_VERSION, "world_id": self.world_id,
-            "branch_id": self.branch_id, "seq": seq, "tick": tick, "server_time": time.time(),
-            "kind": kind, "mock": self.mock, "data_label": self.data_label, "payload": payload,
-        })
+        data = orjson.dumps(payload)
         self.encode_seconds += time.perf_counter() - t0
+        return data
+
+    def _compose(self, seq: int, tick: int, kind: str, payload: bytes) -> bytes:
+        """Wrap an already-encoded payload into the envelope (cheap; no re-encoding)."""
+        head = self._head(seq, tick, kind)
+        data = head + payload + b"}"
         self.bytes_encoded += len(data)
         return data
 
-    def _publish_locked(self, tick: int, kind: str, payload: dict[str, Any]) -> None:
+    def _head(self, seq: int, tick: int, kind: str) -> bytes:
+        return (
+            b'{"schema_version":"' + STREAM_SCHEMA_VERSION.encode() +
+            b'","world_id":' + str(self.world_id).encode() +
+            b',"branch_id":' + orjson.dumps(self.branch_id) +
+            b',"seq":' + str(seq).encode() +
+            b',"tick":' + str(tick).encode() +
+            b',"server_time":' + repr(round(time.time(), 6)).encode() +
+            b',"kind":"' + kind.encode() +
+            b'","mock":' + (b"true" if self.mock else b"false") +
+            b',"data_label":"' + self.data_label.encode() +
+            b'","payload":'
+        )
+
+    def _publish_locked(self, tick: int, kind: str, payload: bytes) -> None:
         self.seq += 1
-        data = self._envelope(self.seq, tick, kind, payload)
+        data = self._compose(self.seq, tick, kind, payload)
         self.ring.append((self.seq, data))
         self.messages += 1
         for c in self.clients:
             c._put(self.seq, data)
 
     def _keyframe_locked(self) -> tuple[int, bytes]:
-        if self._kf_cache is not None and self._kf_cache[0] == self.seq:
-            return self._kf_cache
+        """Keyframe envelope for the current seq. The payload is encoded at most once per tick."""
         if self.latest is None:
-            data = self._envelope(self.seq, 0, "status", {"status": self.status})
-        else:
-            data = self._envelope(self.seq, self.latest.tick, "snapshot",
-                                  keyframe_payload(self.latest, self.status))
-        self._kf_cache = (self.seq, data)
-        return self._kf_cache
+            payload = self._encode({"status": self.status})
+            return self.seq, self._compose(self.seq, 0, "status", payload)
+        tick = self.latest.tick
+        if self._kf is None or self._kf[0] != tick or self._kf[1] is None:
+            payload = self._encode(keyframe_payload(self.latest, self.status))
+            self._kf = (tick, payload)
+        return self.seq, self._compose(self.seq, tick, "snapshot", self._kf[1])
 
     def keyframe(self) -> tuple[int, bytes]:
         with self.lock:
@@ -223,27 +243,31 @@ class StreamHub:
         """Hard reset (init, restore, fork): every client gets a keyframe in sequence."""
         with self.lock:
             self.latest = rs
-            self._publish_locked(rs.tick, "snapshot", keyframe_payload(rs, self.status))
-            self._kf_cache = (self.seq, self.ring[-1][1])
+            payload = self._encode(keyframe_payload(rs, self.status))
+            self._kf = (rs.tick, payload)
+            self._publish_locked(rs.tick, "snapshot", payload)
 
     def publish_tick(self, rs: RenderState, events: EventBatch, births: BirthBatch) -> None:
         prev = self.latest
-        payload = delta_payload(prev, rs) if prev is not None else None
+        delta = delta_payload(prev, rs) if prev is not None else None
         ev = events_payload(events, births) if (len(events) or len(births)) else None
         with self.lock:
             self.latest = rs
-            if payload is None:
-                self._publish_locked(rs.tick, "snapshot", keyframe_payload(rs, self.status))
+            if delta is None:
+                self._kf = None
+                self._publish_locked(rs.tick, "snapshot",
+                                     self._encode(keyframe_payload(rs, self.status)))
             else:
-                self._publish_locked(rs.tick, "delta", payload)
+                self._publish_locked(rs.tick, "delta", self._encode(delta))
             if ev is not None:
-                self._publish_locked(rs.tick, "events", ev)
+                self._publish_locked(rs.tick, "events", self._encode(ev))
 
     def publish_status(self, status: dict[str, Any]) -> None:
         with self.lock:
             self.status = status
+            self._kf = None
             tick = int(status.get("tick", 0))
-            self._publish_locked(tick, "status", {"status": status})
+            self._publish_locked(tick, "status", self._encode({"status": status}))
 
     def subscribe(self, last_seq: int | None, loop: asyncio.AbstractEventLoop | None,
                   maxsize: int | None = None) -> tuple[ClientQueue, str]:
@@ -262,6 +286,7 @@ class StreamHub:
             if mode == "keyframe":
                 q.items.append(self._keyframe_locked())
                 q.keyframes += 1
+                self.keyframes_total += 1
             self.clients.add(q)
         q._wake()
         return q, mode
@@ -271,6 +296,7 @@ class StreamHub:
             q.items.clear()
             q.items.append(self._keyframe_locked())
             q.keyframes += 1
+            self.keyframes_total += 1
         q._wake()
 
     def unsubscribe(self, q: ClientQueue) -> None:
@@ -293,6 +319,6 @@ class StreamHub:
                 "seq": self.seq, "clients": len(self.clients), "ring": len(self.ring),
                 "messages": self.messages, "bytes_encoded": self.bytes_encoded,
                 "encode_seconds": round(self.encode_seconds, 4),
-                "dropped_messages": sum(c.dropped for c in self.clients),
-                "keyframes_sent": sum(c.keyframes for c in self.clients),
+                "dropped_messages": self.dropped_total,
+                "keyframes_sent": self.keyframes_total,
             }
