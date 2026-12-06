@@ -75,6 +75,6 @@
     9
   ],
   "command": "python -m experiments.learning.evolution_selection --criterion 43 --seeds 0 1 2 3 4 5 6 7 8 9",
-  "wall_s": 46.9,
+  "wall_s": 17.8,
   "data_label": "MEASURED on mocks/ M6-style world, not the production simulation"
 }

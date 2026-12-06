@@ -109,17 +109,20 @@ class LineageTracker:
 
 
 def lineage_counts(lineage_id: jax.Array, alive: jax.Array, max_lineages: int) -> jax.Array:
-    seg = jnp.where(alive, lineage_id, max_lineages)
-    return jax.ops.segment_sum(alive.astype(jnp.int32), seg, num_segments=max_lineages + 1)[
-        :max_lineages
-    ]
+    """Alive members per lineage; a leading world axis is kept ([..., A] -> [..., max_lineages])."""
+    lid = lineage_id.reshape(-1, lineage_id.shape[-1])
+    al = alive.reshape(-1, alive.shape[-1]).astype(jnp.int32)
+    seg = jnp.where(al > 0, lid, max_lineages).astype(jnp.int32)
+    onehot = jax.nn.one_hot(seg, max_lineages + 1, dtype=jnp.int32) * al[..., None]
+    counts = jnp.sum(onehot, axis=-2)[..., :max_lineages]
+    return counts.reshape(lineage_id.shape[:-1] + (max_lineages,))
 
 
 def update_lineages(
     tracker: LineageTracker, lineage_id: jax.Array, alive: jax.Array, tick
 ) -> tuple[LineageTracker, jax.Array]:
     """Recount alive members per lineage; return tracker and lineages extinct this tick."""
-    max_lineages = tracker.alive_count.shape[0]
+    max_lineages = tracker.alive_count.shape[-1]
     counts = lineage_counts(lineage_id, alive, max_lineages)
     ever = tracker.ever_alive | (counts > 0)
     newly_extinct = ever & (counts == 0) & (tracker.extinct_tick < 0)
@@ -132,7 +135,7 @@ def update_lineages(
 
 
 def surviving_lineages(tracker: LineageTracker) -> jax.Array:
-    return (tracker.alive_count > 0).sum()
+    return (tracker.alive_count > 0).sum(axis=-1)
 
 
 LINEAGE_EXTRA_COLUMNS = (
