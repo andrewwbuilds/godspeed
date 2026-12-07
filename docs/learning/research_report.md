@@ -1,19 +1,19 @@
 # GODSEED v1 research report: survival adaptation and emergent communication in a mock world
 
-Status: **v1 draft, 2026-12-06.** Every number below is measured and traceable to a committed table: each results subsection names the generated table it comes from, and [reproducibility.md](reproducibility.md) gives the command that rebuilds that table from committed data. Limits are in [known_limitations.md](known_limitations.md); the plan this report tests against is [implementation_plan.md](implementation_plan.md).
+Status: **v1 draft, 2026-12-06, revised 2026-12-07** (memory section §4.2b added; §4.2 and Q1b superseded, see §8). Every number below is measured and traceable to a committed table: each results subsection names the generated table it comes from, and [reproducibility.md](reproducibility.md) gives the command that rebuilds that table from committed data. Limits are in [known_limitations.md](known_limitations.md); the plan this report tests against is [implementation_plan.md](implementation_plan.md).
 
-**The one-sentence version.** Randomly initialised neural agents learn to survive in a mock gridworld within minutes of CPU time, but nothing in three campaigns produced functional communication: not with independent rewards, not with team rewards, not with kin rewards; and the two negative results that matter most are that the memory task defeated every arm and that the artifact control would have fooled a statistics-only detector.
+**The one-sentence version.** Randomly initialised neural agents learn to survive in a mock gridworld within minutes of CPU time, but nothing in three campaigns produced functional communication: not with independent rewards, not with team rewards, not with kin rewards; and the two results that matter most are that recurrence demonstrates a memory advantage once the task stops rewarding a fixed habit (the original cue task rewarded it, which is why the earlier null is superseded) and that the artifact control would have fooled a statistics-only detector.
 
 ## Abstract
 
-We trained randomly initialised policies — feedforward PPO, GRU-128 recurrent PPO, a pooled-critic MAPPO variant, in-world neuroevolution and a hybrid RL+evolution arm — on a JAX mock gridworld with an energy-ledger survival reward, and asked four questions: does learning beat random survival, does recurrence buy memory, does a signalling channel become functional, and does a documented incentive structure make it functional. Learned arms beat random by a wide margin on survival and food collection (food per slot 30.78–31.79 against 1.92 for random, M1, n = 5–10), and the survival DV saturates on the fully observable task, which limits what "adaptation" can mean there. Recurrence did **not** produce a confirmed memory advantage: on the criterion-2.8 task the GRU reaches 0.212 train and 0.172 held-out success against a memoryless chance level of 0.5, with five of ten seeds at exactly 0.000, and the privileged heuristic itself falls from 1.000 to 0.491 held-out. No communication arm produced a candidate protocol in any campaign: CIC stayed 10⁻⁵ nats against ceilings of 0.05–1.04, every causal intervention was null, and the frozen-symbol-head artifact emitted 12× more than trained arms (10.5 % vs 0.8 % of ticks) while performing identically to no-comm — exactly the confound that makes emission statistics alone misleading. Under team and kin incentive biases (declared inductive biases), emission rose 1.4–2.2× while listener food did not move. Every contrast in Exp 2 and 2b is at n = 3 per cell, where only d ≥ 3.07 is detectable (the campaign docs' 1.62 is an arithmetic error corrected here); at that sample size most of what we report is a measurement battery that works, plus a set of effects too large to have occurred by chance.
+We trained randomly initialised policies — feedforward PPO, GRU-128 recurrent PPO, a pooled-critic MAPPO variant, in-world neuroevolution and a hybrid RL+evolution arm — on a JAX mock gridworld with an energy-ledger survival reward, and asked four questions: does learning beat random survival, does recurrence buy memory, does a signalling channel become functional, and does a documented incentive structure make it functional. Learned arms beat random by a wide margin on survival and food collection (food per slot 30.78–31.79 against 1.92 for random, M1, n = 5–10), and the survival DV saturates on the fully observable task, which limits what "adaptation" can mean there. Recurrence produced a confirmed memory advantage, but only on the second cue task: on the original criterion-2.8 preset the GRU reached 0.212 train and 0.172 held-out success against a memoryless ceiling of 0.5 — a null that was later traced to the preset rewarding a fixed site commitment (every committing run scored 1.000 on the episodes cued to its site and 0.000 on the rest), so it measured habit installation rather than memory (§4.2 is superseded by §4.2b). On `cue_memory_switch`, where a blind commitment scores 0.345 against a cue-follower's 1.000, the GRU beats feedforward by +0.450 [0.112, 0.756] at 240 updates and +0.350 [0.125, 0.631] at 960, reaching 0.863 against feedforward's 0.512. No communication arm produced a candidate protocol in any campaign: CIC stayed 10⁻⁵ nats against ceilings of 0.05–1.04, every causal intervention was null, and the frozen-symbol-head artifact emitted 12× more than trained arms (10.5 % vs 0.8 % of ticks) while performing identically to no-comm — exactly the confound that makes emission statistics alone misleading. Under team and kin incentive biases (declared inductive biases), emission rose 1.4–2.2× while listener food did not move. Every contrast in Exp 2 and 2b is at n = 3 per cell, where only d ≥ 3.07 is detectable (the campaign docs' 1.62 is an arithmetic error corrected here); at that sample size most of what we report is a measurement battery that works, plus a set of effects too large to have occurred by chance.
 
 ## 1. Questions
 
 | # | Question | Pre-registration | Verdict |
 |---|---|---|---|
 | Q1 | Which learning mechanisms let randomly initialised agents survive longer, and do gains generalise to held-out worlds? | Exp 1, plan §2 | Answered for the mock: learning works (large effect), recurrence unconfirmed, generalisation gap measurable and large on the saturated task |
-| Q1b | Does the GRU beat feedforward when memory is required (M2 cue-memory)? | Criterion 2.8, H1.2 | **Negative** on the memory-specific measure; RMST difference 0.63 ticks of 32, Welch-only |
+| Q1b | Does the GRU beat feedforward when memory is required (M2 cue-memory)? | Criterion 2.8, H1.2, superseded by the AND-27 cue-switch protocol | **Positive on the gate task** (§4.2b): GRU − FF +0.450 [0.112, 0.756] at 240 updates and +0.350 [0.125, 0.631] at 960. The criterion-2.8 negative (§4.2) is superseded: that preset rewarded a cue-blind commitment, so it could not separate memory from habit |
 | Q1c | Does the discount factor matter when reward is delayed (M4, γ ∈ {0.99, 0.995, 0.999})? | Plan §3.4 (exploratory) | **Negative**, and the stated mechanism does not hold: no arm reaches the payout at all |
 | Q1d | Does a pooled centralized critic beat IPPO? | Criterion 3.5 | **Not adopted.** No matched-budget, fully committed comparison exists |
 | Q2 | Does a signalling channel carry information about the speaker's private observation, and does it causally change listener behaviour? | Exp 2, plan §3 | **Negative and uninterpretable as a test of communication**: the task's own validity gate failed at the original budget |
@@ -102,7 +102,7 @@ Pre-registered contrasts this campaign can run (generated in [tables/exp1_contra
 | hypothesis | contrast | n | difference [95 % CI] | Hedges' g | Holm p | verdict |
 |---|---|---|---|---|---|---|
 | H1.1: d > a, food_collection | d_gru_ppo − a_random | 10 / 10 | +148.32 [+146.06, +150.67] | 51.41 | <1e-4 | rejects (ceiling-limited: both arms at τ) |
-| H1.2: d > c, cue_memory D = 16 | d_gru_ppo − c_ff_ppo | 10 / 10 | +0.20 [−0.39, +0.77] | 0.27 | 0.539 | below MDE (inconclusive) |
+| H1.2: d > c, cue_memory D = 16 | d_gru_ppo − c_ff_ppo | 10 / 10 | +0.20 [−0.39, +0.77] | 0.27 | 0.539 | below MDE (inconclusive) — **superseded**: this preset's memoryless ceiling is 0.5 by construction and every arm found the commit (§4.2b) |
 | H1.4: d's relative gap < 0.5 | one-sample on per-run gap | 10 | gap 0.195 [0.174, 0.215] vs 0.5 → −0.305 [−0.326, −0.285] | −8.10 | <1e-4 | rejects (gap is 0.195, well below 0.5) |
 | H1.3: f ≥ e | unavailable: no `f_hybrid` and no `e_evo` runs exist under `results/exp1/runs` | — | — | — | — | not run |
 
@@ -110,7 +110,7 @@ Pre-registered contrasts this campaign can run (generated in [tables/exp1_contra
 **What this supports.** Learning beats random survival by every measure (random 107.68 vs 256.00 train RMST; food per slot 30.78–31.79 vs 1.92 on the first-pass campaign, `docs/learning/survival_results.md`). The generalisation gap is real and measurable: c and d fall from a saturated 256 train to 206 held-out.
 **What this cannot support.** Any ordering between c, d and g on train RMST: the column is saturated, censoring is 1.00, and the MWU p-values printed on those rows are tie artefacts. The MAPPO row is budget-mismatched (983,040 vs 655,360 agent-steps) and n = 5, so it is not an architecture comparison.
 
-### 4.2 Experiment 1b: the memory null on M2 `cue_memory`
+### 4.2 Experiment 1b: the memory null on M2 `cue_memory` — SUPERSEDED by §4.2b
 
 Generated table: [tables/exp1_m2.md](tables/exp1_m2.md). Source: seeds 1000–1009, 245,760 agent-steps.
 
@@ -124,6 +124,42 @@ Generated table: [tables/exp1_m2.md](tables/exp1_m2.md). Source: seeds 1000–10
 **Scale: MOCK-ENV, CPU-SCALE, n = 10 per arm, 245,760 agent-steps.**
 **Finding (negative, and informative).** Recurrence does not clear the memory-specific bar: the GRU sits at 0.172 held-out against a memoryless chance level of **0.5**, not 0, and five of ten seeds are at exactly 0.000. The one contrast that reaches Holm significance is a 0.63-tick difference in a 32-tick horizon (~2 %), carried by Welch alone (MWU p = 0.82). This is a learnability wall, not a demonstration that memory is impossible: the privileged heuristic also collapses out-of-distribution (1.000 → 0.491), which means the held-out success metric cannot separate "remembers the cue" from "commits to a site".
 **What this cannot support.** Any positive memory claim; also any strong impossibility claim, since CIs at n = 10 are wide.
+
+**Superseded, 2026-12-07 — and the reason matters more than the retraction.** The numbers above stand as measurements of this preset, but they cannot be read as a memory result: on two equidistant, equally cued sites with food only at the cued one, a cue-blind commitment has an expected success of exactly 0.5, and a cue-split of every exported episode shows the learned arms reaching it as *pure* commit policies — success 1.000 on the episodes cued to their site and 0.000 on the rest, in 29 of the 50 exported runs across both arms, every budget, and both diagnosis conditions (including runs trained with the cue permanently visible). The truth the paragraph above was reaching for is in §4.2b: the preset could not separate memory from habit, the cue task was rebuilt so that habit loses, and the recurrent advantage then appeared.
+
+### 4.2b Experiment 1b, second pass: recurrence matters where habit cannot win
+
+Full write-up: [exp1_memory_finding.md](exp1_memory_finding.md). Generated table:
+[exp1_tables_and27_switch2.md](exp1_tables_and27_switch2.md). Source: tag `AND27-switch2-*`,
+seeds 1000–1004, 32 worlds, 983,040 and 3,932,160 agent-steps per run.
+
+The task (`cue_memory_switch`): three candidate sites on the top row, each exactly 4 moves from
+spawn; a cue at tick 0 marks the site holding the single food unit; at tick 15 a **fresh cue names
+a different site** and the food relocates; movement unlocks at tick 2. Scripted ceilings, measured
+on one identical episode set (4 × 512 episodes, seeds 6000+): cue-follower 1.000, fixed-site commit
+**0.345** (the analytic 1/3), first-cue-only memory 0.000, random 0.002. So a policy that does not
+read the cue cannot pass 0.345, while one that does reaches 1.000.
+
+| budget | arm | train success | held-out | per-run train |
+|---|---|---|---|---|
+| 240 | feedforward | 0.300 [0.000, 0.650] | 0.281 | 0.000, 0.875, 0.000, 0.625, 0.000 |
+| 240 | **recurrent** | **0.750 [0.694, 0.812]** | 0.706 | 0.844, 0.719, 0.656, 0.812, 0.719 |
+| 960 | feedforward | 0.512 [0.212, 0.800] | 0.512 | 0.812, 0.875, 0.000, 0.625, 0.250 |
+| 960 | **recurrent** | **0.863 [0.781, 0.944]** | 0.787 | 0.875, 1.000, 0.875, 0.844, 0.719 |
+
+Paired recurrent-minus-feedforward per run: **+0.450 [0.112, 0.756]** at 240 updates and
+**+0.350 [0.125, 0.631]** at 960. The feedforward arm improves with budget (+0.212) but so does the
+recurrent arm (+0.112) and the advantage does not close; at 960 the recurrent arm holds all five
+seeds between 0.72 and 1.000 while the feedforward arm still has two at or near zero.
+
+**Scale: MOCK-ENV, CPU-SCALE, n = 5 per arm per budget, five seeds per arm.**
+**What this supports.** Recurrence confers a memory advantage when the task is constructed so that
+a cue-blind commitment is strictly suboptimal — the contrast excludes zero at both budgets, is large
+(+0.35 to +0.45 per run), and is absent on the preset where commitment already scores 0.5.
+**What this cannot support.** A claim that the GRU reaches the cue-following ceiling: 0.863 against
+1.000 leaves a residual gap, whose named next hypothesis is exploration pressure (entropy,
+initialisation, population-based search), not more budget. One delay, one horizon, one layout, five
+seeds; success is a single bit per episode, so the unit is the run and the intervals are wide.
 
 ### 4.3 Experiment 1c: the delay and budget ladder on M2
 
@@ -241,7 +277,7 @@ These are findings, not footnotes. Each states why it is informative and what it
 
 | # | Negative | Informative because | Does not license |
 |---|---|---|---|
-| N1 | Recurrence gave no confirmed memory advantage on M2 (0.172 held-out vs chance 0.5) | the gate that makes the task memory-demanding was validated, and the privileged heuristic also fails held-out (0.491), so the metric is the limit as much as the learner | "memory cannot be learned", "recurrence is useless" |
+| N1 | **Superseded.** Recurrence gave no confirmed memory advantage on the criterion-2.8 preset (0.172 held-out vs a memoryless ceiling of 0.5) | the null was diagnosed rather than accepted: cue-splitting every episode showed the arms were perfect site-commit policies, i.e. the preset rewarded habit, and rebuilding the task so habit loses produced a positive recurrent contrast (§4.2b). The informative negative is the preset's, not the architecture's | "memory cannot be learned", "recurrence is useless" — and, after §4.2b, no longer "recurrence is unproven" either |
 | N2 | Budget plateaus: 16× more steps yields +0.094 success per run with CI touching 0 | the plateau is measured with paired seeds and a bootstrap CI, and the seed vectors are identical across rungs | "the task ceiling is reached" — five seeds cannot distinguish a ceiling from five local optima |
 | N3 | γ does not matter on M4 (all contrasts p ≥ 0.18) | the preregistered mechanism predicted an ordering and none appeared, and the audit shows why: no arm collects the delayed payout | "discounting is irrelevant"; this is a reachability null |
 | N4 | MAPPO not adopted (best p = 0.055, budget-mismatched, n = 5) | adoption criterion was pre-registered and is unmet | "IPPO is better than MAPPO" |
@@ -256,7 +292,7 @@ Summarised here, itemised with evidence in [known_limitations.md](known_limitati
 ## 7. Open questions that need compute or a different design
 
 1. **Does functional communication appear at all?** Needs a GPU budget for n = 10 arms at ≥10⁷ agent-steps, or a design where arrival is dense enough to credit-assign without manufacturing the behaviour. The measured obstacle is not speaker willingness but listener credit assignment (`communication.md` §7.3).
-2. **Is the M2 wall a learner limit or a metric limit?** A held-out success metric that separates "remembers the cue" from "commits to a site" (for example randomised cue positions per episode) plus a capacity-matched GRU control would answer it.
+2. **Is the M2 wall a learner limit or a metric limit?** Answered by §4.2b: it was the preset. A cue that changes mid-episode makes a blind commitment worth 0.345 against a cue-follower's 1.000, and on that task the recurrent arm beats feedforward at both budgets. What remains open is the residual gap to the ceiling (exploration-side, named there) and a capacity-matched GRU control.
 3. **Do these results survive Engineer 1's simulation?** Every number here is from `mocks/`. Nothing transfers until it is re-run.
 4. **Does the evolution path scale?** OpenES at 4× budget reaches 7.18–7.35 food/slot against PPO's 30.8 at a smaller budget; whether that gap closes with population size or generations is untested.
 5. **Does the incentive result hold with a third structure** (for example a public-goods term) and at n ≥ 10? Two biases at n = 3 is not a map of incentive space.
@@ -267,9 +303,11 @@ Where this report contradicts an earlier doc, this report is the record and the 
 
 | earlier claim | where | this report says |
 |---|---|---|
-| "8 configs × 3 tuning seeds" sweep summary | `docs/learning/exp1_tables_sweep.md` | the doc contains no data (generated from 0 runs); no sweep result is cited here |
+| "8 configs × 3 tuning seeds" sweep summary | `docs/learning/exp1_tables_sweep.md` | **updated 2026-12-07**: the tag matcher could not match its numbered tags, so the file was empty; it now accepts a wildcard (`--run-id-tag 'hp*'`) and the table is regenerated from the 24 committed sweep runs |
 | "4 arms × 10 seeds" for M1 | `docs/learning/exp1_tables_m1.md` title | five arms, `g_mappo` n = 5 at a different budget |
-| MAPPO contrast reproducible from the committed command | `docs/learning/exp1_tables_mappo.md` | not reproducible; the underlying runs were never exported, and the documented command pools tuning runs |
+| MAPPO contrast reproducible from the committed command | `docs/learning/exp1_tables_mappo.md` | not fully reproducible: fifteen of its twenty cells are committed and rebuildable, the five `d_gru_ppo`/`food_collection` 60-update cells are not, and the doc now states this with the retraining command (the overwrite hazard that forced the exclusion no longer exists under budget-tagged ids) |
 | 4.5 regimes "statistically indistinguishable on survival" | `docs/learning/evolution.md:388` | no pre-registered regime effect; exploratory paired Lamarckian advantage on deaths and food/slot at n = 5 |
 | three M5 preset pilot rows | `docs/learning/communication.md` §7.2 | retained as single-run design evidence, not as measurements |
 | "Holm-adjusted" gate p | `experiments/exp2_gate.py` label | a single uncorrected comparison; the value stands, the label does not |
+| memory is unconfirmed; the cue task cannot separate memory from habit (Q1b, §4.2, N1) | this report, earlier revisions | **superseded, 2026-12-07**: on `cue_memory` it cannot (memoryless ceiling 0.5, arms found the commit); on `cue_memory_switch` it can, and the recurrent arm wins at 240 and 960 updates (§4.2b) |
+| the M2 wall is a learnability wall, "not a demonstration that memory is impossible" | §4.2, earlier revision | the wall was the preset; the memory demonstration exists in §4.2b |

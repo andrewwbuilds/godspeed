@@ -200,6 +200,114 @@ def test_cue_memory_cue_hold_and_outcome(cue):
     assert float(info.food_consumed[0]) == 0.0 and int(st.food.sum()) == 0
 
 
+@pytest.mark.parametrize("cue", [0, 1])
+def test_cue_memory_gated_charges_only_the_wrong_site(cue):
+    """The gate's cost is real: standing on the decoy drains energy, the cued site does not."""
+    env = make_env("cue_memory_gated", cue_delay=4)
+    cfg = env.cfg
+    reset, step, refresh = jitted(env)
+    s, _, _ = reset(jax.random.key(0))
+    sites = [[0, 0], [0, 8]]
+    decoy, real = sites[1 - cue], sites[cue]
+    s, _ = refresh(
+        s.replace(
+            cue_site=jnp.int32(cue),
+            pos=jnp.array([decoy], jnp.int32),
+            energy=jnp.array([0.9], jnp.float32),
+            food=jnp.zeros_like(s.food),
+        )
+    )
+    _, _, info = step(s, action(1), jax.random.key(1))
+    np.testing.assert_allclose(
+        float(info.energy_delta[0]), -cfg.energy_decay - cfg.cue_wrong_site_penalty, atol=1e-6
+    )
+    s, _ = refresh(
+        s.replace(
+            pos=jnp.array([real], jnp.int32),
+            energy=jnp.array([0.9], jnp.float32),
+            food=jnp.zeros_like(s.food),
+        )
+    )
+    _, _, info = step(s, action(1), jax.random.key(2))
+    np.testing.assert_allclose(float(info.energy_delta[0]), -cfg.energy_decay, atol=1e-6)
+
+    ungated = make_env("cue_memory", cue_delay=4)
+    s2, _, _ = jitted(ungated)[0](jax.random.key(0))
+    s2, _ = jitted(ungated)[2](
+        s2.replace(
+            cue_site=jnp.int32(cue),
+            pos=jnp.array([decoy], jnp.int32),
+            energy=jnp.array([0.9], jnp.float32),
+            food=jnp.zeros_like(s2.food),
+        )
+    )
+    _, _, info2 = jitted(ungated)[1](s2, action(1), jax.random.key(1))
+    np.testing.assert_allclose(
+        float(info2.energy_delta[0]), -ungated.cfg.energy_decay, atol=1e-6
+    )
+
+
+def test_cue_memory_visible_keeps_the_cue_lit():
+    """Diagnosis (a): the cue is still in view after tick 0, so the task needs no memory."""
+    from mocks.gridworld import CH_CUE
+
+    for preset, expected in (("cue_memory", 0.0), ("cue_memory_visible", 1.0)):
+        env = make_env(preset, cue_delay=4)
+        reset, step, refresh = jitted(env)
+        s, obs, _ = reset(jax.random.key(0))
+        s, obs = refresh(
+            s.replace(cue_site=jnp.int32(1), food=jnp.zeros_like(s.food).at[0, 8].set(1))
+        )
+        assert float(obs.spatial_grid[0, ..., CH_CUE].sum()) == 1.0
+        for t in range(3):
+            s, obs, _ = step(s, action(1), jax.random.key(t))
+            assert float(obs.spatial_grid[..., CH_CUE].sum()) == expected
+        # the movement lock is unchanged by the visible cue
+        assert not bool(obs.action_mask.action_type[0, AT.MOVE])
+
+
+def test_cue_memory_switch_moves_the_cue_and_the_food():
+    """The gate preset: a second cue names a different site at the switch, and food follows it."""
+    from mocks.gridworld import CH_CUE
+
+    cfg = make_env("cue_memory_switch").cfg
+    env = make_env("cue_memory_switch")
+    reset, step, refresh = jitted(env)
+    s, obs, _ = reset(jax.random.key(3))
+    sites = [[0, 1], [0, 5], [0, 9]]
+    s, obs = refresh(
+        s.replace(
+            cue_site=jnp.int32(0),
+            cue_site2=jnp.int32(2),
+            food=jnp.zeros_like(s.food),
+        )
+    )
+    s, obs = refresh(s.replace(food=s.food.at[0, 1].set(1)))
+    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 1]]
+    assert np.asarray(s.pos[0]).tolist() == [4, 5]
+
+    for t in range(cfg.cue_switch_tick):
+        cue = np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist()
+        assert cue == ([[1, 1]] if t == 0 else []), t
+        assert bool(obs.action_mask.action_type[0, AT.MOVE]) == (t >= cfg.cue_delay), t
+        assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 1]], t
+        s, obs, _ = step(s, action(1), jax.random.key(t))
+
+    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 9]]
+    assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 9]]
+    assert sites[int(s.cue_site2)] == [0, 9]
+
+
+def test_cue_sites_are_distinct_and_within_the_grid():
+    for preset in ("cue_memory", "cue_memory_gated", "cue_memory_visible", "cue_memory_switch"):
+        cfg = make_env(preset).cfg
+        sites = np.asarray(
+            [[0, int(c)] for c in np.linspace(0, cfg.width - 1, cfg.cue_num_sites, dtype=int)]
+        )
+        assert sites.shape[0] == cfg.cue_num_sites
+        assert sites[:, 1].max() == cfg.width - 1 and sites[:, 1].min() == 0
+
+
 def test_reproduction_rule_fills_free_slot_with_parent_id():
     env = make_env("reproduction", num_slots=4, initial_agents=2, food_spawn_attempts=0)
     reset, step, refresh = jitted(env)

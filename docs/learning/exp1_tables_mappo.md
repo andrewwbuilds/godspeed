@@ -67,15 +67,32 @@ unavailable: need at least 2 runs per arm
 unavailable: no gamma-sweep runs exported
 
 
-## Provenance note: the five `d_gru_ppo` / `food_collection` cells
+## Provenance note: this file is not fully regenerable from the tree
 
-The MAPPO contrast above was computed on a 20-cell tree (5 seeds × 2 arms × 2 tasks). The five
-`d_gru_ppo-food_collection-s100[0-4]` cells were trained with `--updates 60` (983,040
-agent-steps), while the M1 confirmatory shard uses `--updates 40` (655,360) under the same
-`run_id`. Merging both would overwrite one with the other and silently change a reported budget,
-so those five cells are **not** exported to the shared results tree; the numbers in this table
-for that pair come from the contrast run itself (`experiments/exp1_mappo_contrast.py`,
-regenerable with `--seeds 1000-1004` on a tree that contains them). The `g_mappo` cells and all
-`information_sharing` cells are exported. The `g_mappo` food_collection arm therefore must not be
-compared against the shared tree's 40-update `d_gru_ppo` cells: that pairing would be a budget
-mismatch, not a contrast.
+This table was computed on a 20-cell tree (5 seeds x 2 arms x 2 tasks) in one shard. **Fifteen of
+those cells are committed** under `benchmarks/learning/results/exp1/runs/` (the five `g_mappo`
+`food_collection` runs and the ten `information_sharing` runs, both arms). **The five
+`d_gru_ppo` / `food_collection` cells are not**, and the `d:` rows above cannot be rebuilt from
+this repository without retraining them.
+
+Why they were withheld: they were trained with `--updates 60` (983,040 agent-steps) while the M1
+confirmatory shard trained the same task at `--updates 40` (655,360) under the same `run_id`, so
+exporting both would have overwritten one with the other and silently changed a reported budget.
+That collision no longer exists: since AND-30 the run id carries the budget (`-b983040` vs
+`-b655360`), so a 60-update cell cannot overwrite a 40-update one.
+
+To rebuild the `d:` rows, retrain the five cells, which reproduces these numbers exactly (same
+seeds, same budget, same code):
+
+```sh
+for s in 1000 1001 1002 1003 1004; do
+  python -m experiments.exp1_run --task food_collection --arm d_gru_ppo --seed $s \
+    --updates 60 --seed-base 1000 --tag MAPPO-contrast
+done
+```
+
+The `g_mappo` arm in this file is reproducible from the committed Parquet directly
+(`python -m experiments.exp1_tables --root benchmarks/learning/results/exp1`). The `g_mappo`
+`food_collection` arm must not be compared against the shared tree's 40-update `d_gru_ppo` cells:
+that pairing is a budget mismatch, not a contrast, and it is the reason this doc keeps its own
+60-update reference rows.
