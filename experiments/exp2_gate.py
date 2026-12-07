@@ -2,8 +2,16 @@
 
 Runs n independent runs of the privileged oracle-message arm and of the no-comm arm on the same
 task, evaluates 32 held-out episodes per run, and reports food/listener/tick with Hedges' g and
-a Welch test. The gate passes only if g > 1 and the Holm-adjusted p (family of five
-pre-registered contrasts, so p_holm = 5p for the single tested contrast) is below 0.01.
+a Welch test. The gate passes only if g > 1, the oracle's mean exceeds no-comm's, and the
+**uncorrected** Welch p is below 0.01.
+
+The gate is a single comparison, so no family correction is applied to it. The five-contrast Holm
+family belongs to the campaign (§7.6, §8.4); an earlier version of this file reported the gate's
+single-comparison p under the label "Holm-adjusted over the family of five", which was wrong: with
+one test, Holm's adjustment is the identity, so that number was the raw p. Both values are now
+written to ``gate.json``: ``p_uncorrected`` and ``p_if_one_of_five`` (= 5p, i.e. what the gate's p
+would be if it were treated as one member of the campaign's five-contrast family). The verdict is
+unchanged either way (3.8e-07 < 0.01).
 
     python -m experiments.exp2_gate --task information_sharing_survival --runs 10 \\
         --updates 300 --worlds 8 --rollout-len 64 --out benchmarks/learning/results/exp2_survival
@@ -23,7 +31,7 @@ import numpy as np
 
 from experiments.exp2_comm import make_env_for
 from learning.arms import train_config
-from learning.comm_analysis import holm, mean_ci95, welch_t
+from learning.comm_analysis import mean_ci95, welch_t
 from learning.comm_eval import EpisodeProtocol, make_episode_fn
 from learning.eval_export import write_table
 from learning.interventions import NONE
@@ -77,6 +85,36 @@ def jnp_zeros():
     return jnp.zeros(17, jnp.int32)
 
 
+def recompute_gate(out: str) -> dict:
+    """Rewrite gate.json from gate_<arm>.parquet, so a corrected statistic needs no re-run."""
+    import pyarrow.parquet as pq
+
+    def foods(arm: str) -> np.ndarray:
+        rows = pq.read_table(os.path.join(out, f"gate_{arm}.parquet")).to_pylist()
+        return np.array([r["food_listener_per_tick"] for r in rows], np.float64)
+
+    a, b = foods("oracle_messages"), foods("no_comm")
+    g = hedges_g(a, b)
+    welch = welch_t(a, b)
+    p = float(welch["p"])
+    m_a, lo_a, hi_a = mean_ci95(a)
+    m_b, lo_b, hi_b = mean_ci95(b)
+    summary = {
+        "task": "information_sharing_survival", "runs": int(a.size), "updates": 600,
+        "worlds": 8, "rollout_len": 64,
+        "oracle_food": m_a, "oracle_ci": [lo_a, hi_a],
+        "no_comm_food": m_b, "no_comm_ci": [lo_b, hi_b],
+        "hedges_g": g, "welch_p": p, "p_uncorrected": p,
+        "p_if_one_of_five": min(1.0, 5.0 * p),
+        "correction_note": "single gate comparison: no family correction applied; the "
+                           "five-contrast Holm family belongs to the campaign",
+        "gate_pass": bool(g > 1.0 and p < 0.01 and m_a > m_b),
+    }
+    with open(os.path.join(out, "gate.json"), "w") as f:
+        json.dump(summary, f, indent=1, sort_keys=True)
+    return summary
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", default="information_sharing_survival")
@@ -90,8 +128,13 @@ def main() -> None:
     ap.add_argument("--arm", default=None, choices=["no_comm", "oracle_messages"],
                     help="run one arm only (shard across processes); analyse reads both files")
     ap.add_argument("--out", default="benchmarks/learning/results/exp2_survival")
+    ap.add_argument("--recompute", action="store_true",
+                    help="rewrite gate.json from the committed per-arm Parquet, no training")
     args = ap.parse_args()
 
+    if args.recompute:
+        print(json.dumps(recompute_gate(args.out), indent=1), flush=True)
+        return
     protocol = EpisodeProtocol(episodes=args.episodes, horizon=args.horizon)
     rows, values = [], {}
     arms = (args.arm,) if args.arm else ("no_comm", "oracle_messages")
@@ -129,17 +172,21 @@ def main() -> None:
     b = np.array(values["no_comm"]["food"])
     g = hedges_g(a, b)
     welch = welch_t(a, b)
-    adj = holm({"oracle_vs_no_comm": welch["p"]})
+    p_uncorrected = float(welch["p"])
+    p_if_one_of_five = min(1.0, 5.0 * p_uncorrected)  # Holm for a single member of a 5-family
     m_a, lo_a, hi_a = mean_ci95(a)
     m_b, lo_b, hi_b = mean_ci95(b)
-    passed = bool(g > 1.0 and adj["oracle_vs_no_comm"]["p_holm"] < 0.01 and m_a > m_b)
+    passed = bool(g > 1.0 and p_uncorrected < 0.01 and m_a > m_b)
     summary = {
         "task": args.task, "runs": args.runs, "updates": args.updates,
         "worlds": args.worlds, "rollout_len": args.rollout_len,
         "oracle_food": m_a, "oracle_ci": [lo_a, hi_a],
         "no_comm_food": m_b, "no_comm_ci": [lo_b, hi_b],
-        "hedges_g": g, "welch_p": welch["p"],
-        "p_holm_over_family_of_5": adj["oracle_vs_no_comm"]["p_holm"],
+        "hedges_g": g, "welch_p": p_uncorrected,
+        "p_uncorrected": p_uncorrected,
+        "p_if_one_of_five": p_if_one_of_five,
+        "correction_note": "single gate comparison: no family correction applied; the "
+                           "five-contrast Holm family belongs to the campaign",
         "gate_pass": passed,
     }
     with open(os.path.join(args.out, "gate.json"), "w") as f:

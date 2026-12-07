@@ -29,8 +29,13 @@ def summarize_stats(stats: dict) -> dict:
     }
 
 
-def make_train(config: TrainConfig, env, num_updates: int):
-    """Returns ``train(rng) -> (state, runner, metrics[num_updates])``, jittable."""
+def make_train(config: TrainConfig, env, num_updates: int, init_state: TrainingState | None = None):
+    """Returns ``train(rng) -> (state, runner, metrics[num_updates])``, jittable.
+
+    ``init_state`` continues training from an existing policy (the Experiment-2c scaffold
+    releases into a second phase this way); the state then takes ``config`` as its own, so a
+    phase can change the channel mode or the symbol-head freeze. Worlds are reset fresh.
+    """
 
     def update_step(carry, key):
         state, runner = carry
@@ -42,7 +47,10 @@ def make_train(config: TrainConfig, env, num_updates: int):
 
     def train(rng: jax.Array):
         k_init, k_env, k_loop = jax.random.split(rng, 3)
-        state = initialize_policy(config, k_init)
+        if init_state is None:
+            state = initialize_policy(config, k_init)
+        else:
+            state = init_state.replace(config=config, memory=jnp.zeros_like(init_state.memory))
         runner = reset_envs(env, k_env, config.ppo.num_worlds)
         (state, runner), metrics = jax.lax.scan(
             update_step, (state, runner), jax.random.split(k_loop, num_updates)

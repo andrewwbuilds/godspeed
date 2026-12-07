@@ -385,9 +385,13 @@ Interpretation, limited to what the measurements support:
   scale) from the parent's *birth* params and 0.595 from the parent's *learned* params; Lamarckian is
   the mirror image (0.557 / 0.016); cultural-control is 0.112 from both, i.e. an independent draw
   (its size is simply the init scale), so it shares nothing with the parent.
-- At this scale the three regimes are statistically indistinguishable on the population-level
-  outcomes measured here (trait mean, survival, births, lifetimes): differences are within one SD
-  and no criterion for a regime effect was pre-registered. The behavioural difference that exists is
+- At this scale the three regimes show no pre-registered regime effect on the population-level
+  outcomes measured here (trait mean, survival, births, lifetimes): no criterion for a regime effect
+  was pre-registered, and the unpaired SD presentation hides paired per-seed contrasts that the
+  committed Parquet does support (Lamarckian better on deaths -11.95 +/- 6.09, p = 0.0055, and
+  food/slot +0.00063, p = 0.0004, at n = 5; exploratory, and the deaths result is marginal under a
+  Bonferroni correction for the eight outcomes tested). The report states it as "no pre-registered
+  regime effect; exploratory paired Lamarckian advantage on deaths and food/slot at n = 5". The behavioural difference that exists is
   in the weights themselves, not in these aggregate outcomes. Reporting a regime advantage here
   would not be supported by these numbers.
 - The trait rises under all three regimes in this world because the trait acts through survival, not

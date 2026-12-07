@@ -1,4 +1,5 @@
 {
+ "correction_note": "single gate comparison: no family correction applied; the five-contrast Holm family belongs to the campaign",
  "gate_pass": true,
  "hedges_g": 26.372691954944926,
  "no_comm_ci": [
@@ -11,7 +12,8 @@
   0.6476095379917701
  ],
  "oracle_food": 0.627227783203125,
- "p_holm_over_family_of_5": 7.580264894170591e-08,
+ "p_if_one_of_five": 3.790132447085296e-07,
+ "p_uncorrected": 7.580264894170591e-08,
  "rollout_len": 64,
  "runs": 4,
  "task": "information_sharing_survival",
