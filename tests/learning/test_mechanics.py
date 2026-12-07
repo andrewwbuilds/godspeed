@@ -266,6 +266,48 @@ def test_cue_memory_visible_keeps_the_cue_lit():
         assert not bool(obs.action_mask.action_type[0, AT.MOVE])
 
 
+def test_cue_memory_switch_moves_the_cue_and_the_food():
+    """The gate preset: a second cue names a different site at the switch, and food follows it."""
+    from mocks.gridworld import CH_CUE
+
+    cfg = make_env("cue_memory_switch").cfg
+    env = make_env("cue_memory_switch")
+    reset, step, refresh = jitted(env)
+    s, obs, _ = reset(jax.random.key(3))
+    sites = [[0, 0], [0, 5], [0, 10]]
+    s, obs = refresh(
+        s.replace(
+            cue_site=jnp.int32(0),
+            cue_site2=jnp.int32(2),
+            food=jnp.zeros_like(s.food),
+        )
+    )
+    s, obs = refresh(s.replace(food=s.food.at[0, 0].set(1)))
+    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 0]]
+    assert np.asarray(s.pos[0]).tolist() == [4, 5]
+
+    for t in range(cfg.cue_switch_tick):
+        cue = np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist()
+        assert cue == ([[1, 0]] if t == 0 else []), t
+        assert bool(obs.action_mask.action_type[0, AT.MOVE]) == (t >= cfg.cue_delay), t
+        assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 0]], t
+        s, obs, _ = step(s, action(1), jax.random.key(t))
+
+    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 10]]
+    assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 10]]
+    assert sites[int(s.cue_site2)] == [0, 10]
+
+
+def test_cue_sites_are_distinct_and_within_the_grid():
+    for preset in ("cue_memory", "cue_memory_gated", "cue_memory_visible", "cue_memory_switch"):
+        cfg = make_env(preset).cfg
+        sites = np.asarray(
+            [[0, int(c)] for c in np.linspace(0, cfg.width - 1, cfg.cue_num_sites, dtype=int)]
+        )
+        assert sites.shape[0] == cfg.cue_num_sites
+        assert sites[:, 1].max() == cfg.width - 1 and sites[:, 1].min() == 0
+
+
 def test_reproduction_rule_fills_free_slot_with_parent_id():
     env = make_env("reproduction", num_slots=4, initial_agents=2, food_spawn_attempts=0)
     reset, step, refresh = jitted(env)

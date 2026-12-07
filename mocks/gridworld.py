@@ -53,6 +53,7 @@ class EnvState:
     seer: jax.Array  # bool [A] information-sharing speaker role (privileged)
     patch_center: jax.Array  # i32 [2] information-sharing food patch centre (privileged)
     cue_site: jax.Array  # i32 [] cue-memory: index of the real food site (privileged)
+    cue_site2: jax.Array  # i32 [] cue-memory: second site after a mid-episode cue switch
     parent_id: jax.Array  # i32 [A] agent_id of the occupant's parent, -1 if none
     next_agent_id: jax.Array  # i32 []
     obs_agent_slots: jax.Array  # i32 [A, Ka] slot of nearby_agents[k] in current obs, -1
@@ -92,8 +93,16 @@ class MockGridWorld:
             patch_center = self._sample_patch_center(k_patch)
             food = self._patch_food(patch_center, walls)
         cue_site = jnp.int32(0)
+        cue_site2 = jnp.int32(0)
         if cfg.cue_memory:
-            cue_site = jax.random.bernoulli(k_patch).astype(jnp.int32)
+            n_sites = cfg.cue_num_sites
+            cue_site = jax.random.randint(k_patch, (), 0, n_sites).astype(jnp.int32)
+            # the second cue always names a different site, so a policy that remembers only the
+            # first one is strictly wrong after the switch
+            k_sw = jax.random.fold_in(k_patch, 1)
+            cue_site2 = (cue_site + 1 + jax.random.randint(k_sw, (), 0, n_sites - 1)).astype(
+                jnp.int32
+            ) % n_sites
             sites = self._cue_sites()
             food = jnp.zeros((H, W), jnp.int32).at[sites[cue_site, 0], sites[cue_site, 1]].set(1)
             pos = jnp.broadcast_to(jnp.array([H - 1, W // 2], jnp.int32), (A, 2))
@@ -123,6 +132,7 @@ class MockGridWorld:
             seer=seer,
             patch_center=patch_center,
             cue_site=cue_site,
+            cue_site2=cue_site2,
             parent_id=jnp.full(A, -1, jnp.int32),
             next_agent_id=jnp.int32(cfg.initial_agents),
             obs_agent_slots=jnp.full((A, cfg.contract.max_nearby_agents), -1, jnp.int32),
@@ -212,10 +222,22 @@ class MockGridWorld:
         food1 = (food_flat - taken + drop_cells).reshape(H, W)
         if cfg.cue_memory:
             sites = self._cue_sites()
-            decoy = sites[1 - state.cue_site]
-            on_decoy = (state.pos[:, 0] == decoy[0]) & (state.pos[:, 1] == decoy[1])
+            now = self._cue_now(state)
+            on_site = (state.pos[:, :1] == sites[None, :, 0]) & (
+                state.pos[:, 1:] == sites[None, :, 1]
+            )
+            wrong_site = on_site & (jnp.arange(sites.shape[0])[None, :] != now)
+            on_decoy = wrong_site.any(-1)
             hit_decoy = jnp.any((at == ActionType.CONSUME) & on_decoy)
             food1 = jnp.where(hit_decoy, 0, food1)
+
+        if cfg.cue_memory and cfg.cue_switch_tick > 0:
+            # the food moves to the freshly cued site on the tick the second cue appears
+            sites = self._cue_sites()
+            before = sites[state.cue_site]
+            after = sites[state.cue_site2]
+            switched = food1.at[before[0], before[1]].set(0).at[after[0], after[1]].set(1)
+            food1 = jnp.where(state.tick + 1 == cfg.cue_switch_tick, switched, food1)
 
         # attack
         attacking = (at == ActionType.ATTACK) & has_tgt
@@ -244,8 +266,11 @@ class MockGridWorld:
         on_decoy = jnp.zeros(A, bool)
         if cfg.cue_memory and cfg.cue_wrong_site_penalty > 0.0:
             sites = self._cue_sites()
-            decoy = sites[1 - state.cue_site]
-            on_decoy = (state.pos[:, 0] == decoy[0]) & (state.pos[:, 1] == decoy[1])
+            now = self._cue_now(state)
+            on_site = (state.pos[:, :1] == sites[None, :, 0]) & (
+                state.pos[:, 1:] == sites[None, :, 1]
+            )
+            on_decoy = (on_site & (jnp.arange(sites.shape[0])[None, :] != now)).any(-1)
         cost = (
             cfg.energy_decay
             + cfg.move_cost * can
@@ -407,7 +432,16 @@ class MockGridWorld:
         return jnp.zeros(A, bool)
 
     def _cue_sites(self) -> jax.Array:
-        return jnp.array([[0, 0], [0, self.cfg.width - 1]], jnp.int32)
+        n = self.cfg.cue_num_sites
+        m = self.cfg.cue_site_margin
+        cols = jnp.linspace(m, self.cfg.width - 1 - m, n).astype(jnp.int32)
+        return jnp.stack([jnp.zeros(n, jnp.int32), cols], axis=-1)
+
+    def _cue_now(self, state: EnvState) -> jax.Array:
+        """Index of the site the latest cue marks: `cue_site`, or `cue_site2` after a switch."""
+        if self.cfg.cue_switch_tick <= 0:
+            return state.cue_site
+        return jnp.where(state.tick >= self.cfg.cue_switch_tick, state.cue_site2, state.cue_site)
 
     def _sample_patch_center(self, key) -> jax.Array:
         cfg = self.cfg
@@ -478,9 +512,17 @@ class MockGridWorld:
         if cfg.cue_memory:
             sites = self._cue_sites()
             site = site.at[sites[:, 0], sites[:, 1]].set(1.0)
-            real = sites[s.cue_site]
-            shown = jnp.ones((), jnp.float32) if cfg.cue_every_tick else (s.tick == 0)
-            cue = cue.at[real[0], real[1]].set(shown.astype(jnp.float32))
+            if cfg.cue_switch_tick > 0:
+                first = sites[s.cue_site]
+                second = sites[s.cue_site2]
+                cue = cue.at[first[0], first[1]].set((s.tick == 0).astype(jnp.float32))
+                cue = cue.at[second[0], second[1]].set(
+                    (s.tick == cfg.cue_switch_tick).astype(jnp.float32)
+                )
+            else:
+                real = sites[s.cue_site]
+                shown = jnp.ones((), jnp.float32) if cfg.cue_every_tick else (s.tick == 0)
+                cue = cue.at[real[0], real[1]].set(shown.astype(jnp.float32))
         base = jnp.stack(
             [
                 s.walls.astype(jnp.float32),

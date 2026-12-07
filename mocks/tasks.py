@@ -231,6 +231,33 @@ TASKS: dict[str, MockEnvConfig] = {
         max_food=0,
         food_spawn_attempts=0,
     ),
+    # M2 cue-switch. The memory-requirement gate that a blind commitment cannot pass: three
+    # candidate sites, a cue at tick 0 marking the first site (where the food is), and a second,
+    # different site cued at `cue_switch_tick` when the food relocates there. Movement unlocks 2
+    # ticks in, so the agent can start walking towards the first cue and has to redirect when the
+    # cue changes. Analytic ceilings on the episode set: a policy that follows the latest cue
+    # succeeds in every episode; one that commits to a fixed site succeeds only in the 1/3 of
+    # episodes whose second site is that site; one that remembers only the first cue is wrong in
+    # every episode (the second site is never the first one). Consuming at a non-current site also
+    # costs the trial, so a stale or blind guess cannot be salvaged.
+    "cue_memory_switch": MockEnvConfig(
+        task="cue_memory",
+        height=5,
+        width=11,
+        num_slots=1,
+        initial_agents=1,
+        cue_memory=True,
+        cue_num_sites=3,
+        cue_site_margin=1,
+        cue_delay=2,
+        cue_switch_tick=15,
+        max_steps=30,
+        initial_energy=0.5,
+        energy_decay=0.5 / 29,
+        initial_food=0,
+        max_food=0,
+        food_spawn_attempts=0,
+    ),
     "reproduction": MockEnvConfig(
         task="reproduction",
         height=16,
@@ -267,7 +294,7 @@ TASKS: dict[str, MockEnvConfig] = {
 PLAN_TASKS: dict[str, tuple[str, ...]] = {
     "M0": ("slot_reuse_fixture", "mocks.fixtures"),
     "M1": ("food_collection", "partial_observability", "multi_agent"),
-    "M2": ("cue_memory", "cue_memory_gated", "cue_memory_visible"),
+    "M2": ("cue_memory", "cue_memory_gated", "cue_memory_visible", "cue_memory_switch"),
     "M3": ("obstacle_navigation",),
     "M4": ("delayed_reward", "delayed_reward_hard"),
     "M5": (
@@ -284,7 +311,7 @@ def make_config(task: str, **overrides) -> MockEnvConfig:
     if task not in TASKS:
         raise KeyError(f"unknown task {task!r}; choose from {sorted(TASKS)}")
     cfg = TASKS[task]
-    if cfg.cue_memory:
+    if cfg.cue_memory and cfg.cue_switch_tick == 0:
         # horizon = reveal delay + 16 ticks. Starvation at cue_delay + 15, i.e. one tick before the
         # horizon at every D, so no food still means death while the agent stays alive for the
         # whole post-reveal window (15 ticks to make the 4 moves and eat). The earlier

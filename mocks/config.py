@@ -57,6 +57,9 @@ class MockEnvConfig:
     cue_delay: int = 16
     cue_wrong_site_penalty: float = 0.0
     cue_every_tick: bool = False
+    cue_num_sites: int = 2
+    cue_site_margin: int = 0
+    cue_switch_tick: int = 0
 
     reproduction: bool = False
     reproduce_threshold: float = 0.9
@@ -81,6 +84,10 @@ class MockEnvConfig:
             raise ValueError("reproduce_threshold must exceed reproduce_cost")
         if self.cue_memory and (self.height < 2 or self.width < 3):
             raise ValueError("cue_memory needs at least a 2 x 3 grid")
+        if self.cue_memory and self.cue_num_sites < 2:
+            raise ValueError("cue_memory needs at least 2 candidate sites")
+        if self.cue_memory and self.cue_num_sites > self.width - 2 * self.cue_site_margin:
+            raise ValueError("cue_num_sites does not fit inside cue_site_margin")
         if self.info_roles and self.cue_memory:
             raise ValueError("info_roles and cue_memory are separate tasks")
         if self.patch_feed and not (self.info_roles and not self.patch_rival):

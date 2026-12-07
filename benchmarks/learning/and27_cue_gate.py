@@ -35,11 +35,35 @@ _INF = 1e6
 EVAL_SEED_OFFSET = 6000
 
 
-def blind_policy(key, obs, state, cfg, site_row: int = 0, site_col: int = 0) -> AgentAction:
-    """MEMORYLESS baseline: walk to one fixed site and CONSUME, ignoring the cue entirely."""
+def cue_sites(cfg) -> jax.Array:
+    n = cfg.cue_num_sites
+    cols = jnp.linspace(cfg.cue_site_margin, cfg.width - 1 - cfg.cue_site_margin, n).astype(
+        jnp.int32
+    )
+    return jnp.stack([jnp.zeros(n, jnp.int32), cols], axis=-1)
+
+
+def current_cue(state, cfg) -> jax.Array:
+    """Index of the site the latest cue names (the switch preset updates it mid-episode)."""
+    if cfg.cue_switch_tick <= 0:
+        return state.cue_site
+    return jnp.where(state.tick >= cfg.cue_switch_tick, state.cue_site2, state.cue_site)
+
+
+def target_policy(key, obs, state, cfg, kind: str) -> AgentAction:
+    """Walk to the chosen site and CONSUME there, ignoring everything else.
+
+    ``blind`` commits to site 0 in every episode, ``stale`` commits to the site the first cue
+    named, ``cue`` re-aims at the site the latest cue names (the memory ceiling).
+    """
     H, W = cfg.height, cfg.width
     A = cfg.num_slots
-    target = jnp.zeros((H, W), jnp.float32).at[site_row, site_col].set(1.0)
+    sites = cue_sites(cfg)
+    idx = jnp.int32(0) if kind == "blind" else current_cue(state, cfg)
+    if kind == "stale":
+        idx = state.cue_site
+    cell = sites[idx]
+    target = jnp.zeros((H, W), jnp.float32).at[cell[0], cell[1]].set(1.0)
     dist = _distance_field(target, state.walls)
     m = obs.action_mask
     move_ok = m.direction[:, ActionType.MOVE, :8] & m.action_type[:, ActionType.MOVE, None]
@@ -77,8 +101,10 @@ def score(env, kind: str, key, num_worlds: int) -> dict:
             ka, ks = jax.random.split(k)
             if kind == "privileged":
                 action = heuristic_policy(ka, obs, state, cfg)
-            elif kind == "blind":
-                action = jax.vmap(lambda o, s: blind_policy(ka, o, s, cfg))(obs, state)
+            elif kind in ("blind", "stale", "cue"):
+                action = jax.vmap(
+                    lambda o, s, kind=kind: target_policy(ka, o, s, cfg, kind)
+                )(obs, state)
             else:
                 action = random_policy(ka, obs)
             state, nobs, ninfo = env.step_batch(state, action, ks)
@@ -108,7 +134,11 @@ def score(env, kind: str, key, num_worlds: int) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--delays", type=int, nargs="+", default=[16, 64])
-    ap.add_argument("--presets", nargs="+", default=["cue_memory", "cue_memory_gated"])
+    ap.add_argument(
+        "--presets",
+        nargs="+",
+        default=["cue_memory", "cue_memory_gated", "cue_memory_switch"],
+    )
     ap.add_argument("--worlds", type=int, default=512)
     ap.add_argument("--episodes", type=int, default=4, help="independent evaluation episodes")
     ap.add_argument("--out", default=None)
@@ -129,7 +159,10 @@ def main() -> None:
     for preset in args.presets:
         for delay in args.delays:
             env = make_env(preset, cue_delay=delay)
-            for kind in ("privileged", "blind", "random"):
+            kinds = ("privileged", "blind", "random")
+            if env.cfg.cue_switch_tick > 0:
+                kinds = ("cue", "blind", "stale", "random")
+            for kind in kinds:
                 vals = [
                     score(env, kind, jax.random.PRNGKey(EVAL_SEED_OFFSET + e), args.worlds)
                     for e in range(args.episodes)
