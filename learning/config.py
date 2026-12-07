@@ -23,6 +23,11 @@ STRUCTURE_LABELS: dict[str, str] = {
 }
 RewardStructure = Literal["independent", "team", "kin"]
 
+#: Experiment-2c cells. ``none`` is the plain training protocol; ``scaffold`` is a declared
+#: inductive bias (oracle messages into the listener while the speaker is held silent, then
+#: released into co-adaptation) and must be labeled wherever its numbers appear.
+CELLS: tuple[str, ...] = ("none", "scaffold")
+SCAFFOLD_LABEL = "SCAFFOLDING (INDUCTIVE BIAS)"
 
 @dataclasses.dataclass(frozen=True)
 class RewardConfig:

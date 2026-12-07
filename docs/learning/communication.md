@@ -122,19 +122,35 @@ Evaluation: 32 held-out episodes (env seeds 5000+), 128 ticks, sampled actions. 
 `benchmarks/learning/results/exp2/` (`analysis.md`, `summary.parquet`, `comm_stats.parquet`,
 `contrasts.parquet`).
 
-| arm | food/listener/tick [95% CI] | emitter rate | delivery rate | CIC nats [ceiling] | I(m;x_priv) | H(m) |
+| arm | food/listener/tick [95% CI] | emitter rate | delivery rate | CIC nats [ceiling] | I(m;x_priv) | H(m) / routine share |
 |---|---|---|---|---|---|---|
-| (i) no_comm | 0.0429 [0.0365, 0.0493] | 0.0000 | 0.0000 | 0 [-0] | 0 | -0 |
-| (ii) random_messages | 0.0589 [0.0463, 0.0714] | 0.0018 | 0.0049 | 1.02e-05 [0.0469] | 0.0025 | 0.017 |
-| (iii) learned_ff | 0.0418 [0.0339, 0.0498] | 0.0115 | 0.0341 | 1.56e-05 [0.0937] | 0.0037 | 0.093 |
-| (iv) learned_recurrent | 0.0532 [0.0427, 0.0637] | 0.0040 | 0.0103 | 2.39e-05 [0.0469] | 0.0027 | 0.037 |
-| (v) oracle_messages (PRIVILEGED) | 0.0462 [0.0352, 0.0573] | 0.0016 | 0.5027 | 2.04e-05 [1.14] | 0.0045 | 0.016 |
-| (vi) frozen_symbol_head | 0.0425 [0.0300, 0.0549] | 0.0091 | 0.0269 | 2.82e-05 [0.0798] | 0.0024 | 0.070 |
+| (i) no_comm | 0.0429 [0.0365, 0.0493] | 0.0000 | 0.0000 | 0 [-0] | 0 | 0 / n/a |
+| (ii) random_messages | 0.0589 [0.0463, 0.0714] | 0.0023 | 0.0066 | 2.71e-05 [0.0469] | 0.0024 | 2.28 / 0.20 |
+| (iii) learned_ff | 0.0418 [0.0339, 0.0498] | 0.0049 | 0.0146 | 4.09e-06 [0.0937] | 0.0026 | 2.07 / 0.25 |
+| (iv) learned_recurrent | 0.0532 [0.0427, 0.0637] | 0.0029 | 0.0083 | 2.63e-05 [0.0469] | 0.0024 | 2.30 / 0.21 |
+| (v) oracle_messages (PRIVILEGED) | 0.0462 [0.0352, 0.0573] | 0.0028 | 0.5050 | 4.11e-05 [1.14] | 0.0027 | 2.32 / 0.19 |
+| (vi) frozen_symbol_head | 0.0425 [0.0300, 0.0549] | 0.0052 | 0.0151 | 2.52e-05 [0.0798] | 0.0027 | 2.02 / 0.32 |
 
-Rates are per agent-tick over all living slots; listening lifetime is 128.0 in every run (no
-listener death inside the 128-tick episode, so food intake is the only live dependent
-variable). CIC is reported in nats; the ceiling column is H(m) of the same run's delivered
-messages.
+Every column is the **mean over the arm's 10 runs** (the experimental unit). Rates are per
+agent-tick over all living slots; listening lifetime is 128.0 in every run (no listener death
+inside the 128-tick episode, so food intake is the only live dependent variable). CIC is in
+nats; the ceiling column is the mean of H(m) over the same runs' delivered messages; H(m) is the
+per-run pooled entropy of emitted symbols and routine share the share of emissions carried by the
+single most frequent symbol.
+
+*Correction (AND-34 follow-up).* An earlier version of this table printed emitter rate, delivery
+rate, CIC, I(m;x_priv), H(m) and the ceiling from **one run per arm** (the generator indexed
+`rs[0]`) rather than from arm means; food and lifetime were already means. Regenerated from the
+committed Parquet with the fixed generator (`experiments/exp2_comm.py`, `analyse`), the changes
+are: emitter rate (ii) 0.0018→0.0023, (iii) 0.0115→0.0049, (iv) 0.0040→0.0029, (v) 0.0016→0.0028,
+(vi) 0.0091→0.0052; delivery rate (ii) 0.0049→0.0066, (iii) 0.0341→0.0146, (iv) 0.0103→0.0083,
+(vi) 0.0269→0.0151; CIC (ii) 1.02e-05→2.71e-05, (iii) 1.56e-05→4.09e-06, (iv) 2.39e-05→2.63e-05,
+(v) 2.04e-05→4.11e-05, (vi) 2.82e-05→2.52e-05; and H(m) moves most: (ii) 0.017→2.28,
+(iii) 0.093→2.07, (iv) 0.037→2.30, (v) 0.016→2.32, (vi) 0.070→2.02 nats (routine share 0.19-0.32).
+The one-run column had made the emitted alphabet look degenerate (one symbol repeated); the arm
+means say that when these arms do emit, they spread across symbols. Nothing in the conclusion
+depends on it: the near-silence reading rests on the emitter rates (0.23-0.52% of agent-ticks) and
+on the CIC/I(m) values, both of which stay 3-4 orders of magnitude below their ceilings.
 
 Interventions on the learned-recurrent arm (same 32 episodes, per run):
 
@@ -165,7 +181,7 @@ Pre-registered contrasts (Holm over the five; H2.5 not attempted):
   near-silence: median emitter rate <= 0.6% of agent-ticks and 8-10 of 10 runs per channel arm
   emit on under 1% of ticks. The channel's only learned use is to stay out of it, which is the
   rational response when emission costs energy and no listener uses the content.
-- **Positive listening is absent:** CIC is ~1e-5 to 3e-5 nats against ceilings of 0.05-1.14 nats;
+- **Positive listening is absent:** CIC is 4e-06 to 4e-05 nats against ceilings of 0.05-1.14 nats;
   the listener's action distribution barely moves when an incoming symbol is replaced.
 - **Positive signalling is absent:** I(m; x_private) is ~0.002-0.005 nats, i.e. what a
   near-silent emitter can carry, and its shuffle-subtracted value does not differ from the
@@ -257,28 +273,39 @@ episodes:
 | (v) oracle_messages (PRIVILEGED) | 0.627 [0.607, 0.648] |
 | (i) no_comm | 0.092 [0.078, 0.105] |
 
-Hedges' g = 26.4; Welch p = 7.6e-8; Holm-adjusted over the five-contrast family = 7.6e-8; gate
-**passes** (g > 1 and p_holm < 0.01). Learning is bimodal per seed — an earlier 600-update pilot
+Hedges' g = 26.4; Welch p = 7.6e-8; gate **passes** (g > 1, the oracle's mean above no-comm, and
+the uncorrected p < 0.01). The gate is a single comparison, so no family correction applies to it;
+a previous version called this p "Holm-adjusted over the five-contrast family", which was wrong —
+Holm over one test is the identity. `gate.json` now records `p_uncorrected` = 7.6e-8 and
+`p_if_one_of_five` = 3.8e-7 (what it would be as one member of the campaign's five-contrast
+family); the five-contrast Holm family belongs to §7.6. The verdict is unchanged either way. Learning is bimodal per seed — an earlier 600-update pilot
 at seed 0 stayed at 0.072 — so single runs are not evidence and the gate uses repeated runs.
 
 ### 7.5 Six-arm campaign on the validated preset
 
-Run at the gate's budget with **n = 6 runs per arm** (a documented deviation from the
-pre-registered n = 10: ~9-15 min per run on 4 vCPU made 60 runs a 3 h block, so 36 runs were
-affordable). Minimum detectable effect at n = 6, two-sided alpha 0.05, 80% power: d = 1.62; with
-the Holm correction over five contrasts (alpha 0.01): d = 1.97. H2.5 cross-play is deferred for
+Run at the gate's budget with **n = 3 runs per arm** (a documented deviation from the
+pre-registered n = 10: ~9-15 min per run on 4 vCPU made 60 runs a 3 h block, so far fewer were
+affordable). Minimum detectable effect, exact two-sample noncentral t, two-sided alpha 0.05, 80%
+power: d = 3.07 at n = 3 and d = 1.80 at n = 6. (An earlier version of this section quoted
+1.62/1.97, which is the normal approximation and understates the requirement at these n; corrected
+in the AND-34 follow-up, matching the independent recomputation in the research report.) H2.5 cross-play is deferred for
 the same budget reason and is stated as deferred, not as a null result.
 
 ### 7.6 Measured results on the validated preset (n = 3 per arm)
 
-| arm | food/listener/tick [95% CI] | lifetime | CIC nats [ceiling] | I(m;x_priv) | emit rate | delivery rate |
-|---|---|---|---|---|---|---|
-| (i) no_comm | 0.0917 [0.0713, 0.1121] | 113.2 | 0 [-0] | 0 | 0.0000 | 0.0000 |
-| (ii) random_messages | 0.0769 [0.0532, 0.1007] | 105.7 | 1.8e-05 [0.103] | 0.0029 | 0.0058 | 0.0166 |
-| (iii) learned_ff | 0.0806 [0.0695, 0.0918] | 101.8 | 1.3e-05 [0.132] | 0.0036 | 0.0088 | 0.0254 |
-| (iv) learned_recurrent | 0.0944 [0.0683, 0.1205] | 106.6 | 7.8e-06 [0.086] | 0.0029 | 0.0084 | 0.0233 |
-| (v) oracle_messages (PRIVILEGED) | 0.6091 [0.5600, 0.6582] | 128.0 | 5.4e-05 [1.04] | 0.0026 | 0.0680 | 0.6076 |
-| (vi) frozen_symbol_head | 0.0928 [0.0897, 0.0959] | 107.6 | 1.2e-05 [0.183] | 0.0038 | 0.1047 | 0.2724 |
+| arm | food/listener/tick [95% CI] | lifetime | CIC nats [ceiling] | I(m;x_priv) | emit rate | delivery rate | H(m) / routine share |
+|---|---|---|---|---|---|---|---|
+| (i) no_comm | 0.0917 [0.0713, 0.1121] | 113.2 | 0 [-0] | 0 | 0.0000 | 0.0000 | 0 / n/a |
+| (ii) random_messages | 0.0769 [0.0532, 0.1007] | 105.7 | 9.0e-06 [0.103] | 0.0028 | 0.0058 | 0.0166 | 2.22 / 0.29 |
+| (iii) learned_ff | 0.0806 [0.0695, 0.0918] | 101.8 | 1.2e-05 [0.132] | 0.0032 | 0.0088 | 0.0254 | 2.22 / 0.32 |
+| (iv) learned_recurrent | 0.0944 [0.0683, 0.1205] | 106.6 | 6.5e-06 [0.086] | 0.0034 | 0.0084 | 0.0233 | 2.26 / 0.25 |
+| (v) oracle_messages (PRIVILEGED) | 0.6091 [0.5600, 0.6582] | 128.0 | 9.4e-05 [1.04] | 0.0207 | 0.0680 | 0.6076 | 1.78 / 0.45 |
+| (vi) frozen_symbol_head | 0.0928 [0.0897, 0.0959] | 107.6 | 1.5e-05 [0.183] | 0.0106 | 0.1047 | 0.2724 | 2.17 / 0.32 |
+
+All columns are means over the arm's runs (regenerated from the committed Parquet in the AND-34
+follow-up; CIC and I(m;x_priv) previously showed one run's values, 1.8e-05→9.0e-06,
+1.3e-05→1.2e-05, 7.8e-06→6.5e-06, 5.4e-05→9.4e-05, 1.2e-05→1.5e-05 and 0.0029→0.0028,
+0.0036→0.0032, 0.0029→0.0034, 0.0026→0.0207, 0.0038→0.0106).
 
 Interventions on (iv) (intact 0.0944): removal, shuffle, substitution and delays 1/2/4/8 all stay
 within 0.0004 food/listener/tick of intact. Contrasts (Holm): H2.1 (iv vs i) +0.0027, p_holm 1.00;
@@ -294,7 +321,9 @@ What the redesigned preset shows:
    respond to symbols, so the interventions on (iv) change nothing.
 3. **The artifact control is visibly an artifact.** The frozen-symbol-head arm emits 12x more
    than the trained arms (10.5% of ticks vs 0.8%) because its head is never shaped by the task,
-   and its speaker entropy is the highest (H(m) = 0.83 nats). Its delivery rate (0.27) is
+   and it is the most talkative (emit rate 0.105 of agent-ticks, delivery 0.27, H(m) 2.17 nats at
+   a routine-symbol share of 0.32 — the mean over runs; a single-run snapshot in the first version
+   of this table showed H(m) = 0.83). Its delivery rate (0.27) is
    therefore far above the learned arms (0.02-0.03) while its task performance and CIC are the
    same as no-comm: speaker-side activity with zero listening, exactly the confound Lowe et al.
    warn about. Reporting delivery-rate or speaker entropy alone would have "detected signalling"
@@ -306,7 +335,8 @@ What the redesigned preset shows:
    demonstrably worth having — silence is a property of the incentive structure, not of the
    task's payoff for information.
 
-Caveats: n = 3 per arm (MDE d = 1.62 at alpha 0.05, 1.97 with Holm), one preset, one model size,
+Caveats: n = 3 per arm (exact two-sample MDE d = 3.07 at alpha 0.05; 1.62 was the normal
+approximation, corrected in the AND-34 follow-up), one preset, one model size,
 mock task only. Nothing here is called language; no candidate protocol was observed.
 
 ## 8. Incentive structure ablation (AND-33, Experiment 2b)
@@ -378,8 +408,9 @@ python -m experiments.exp2_comm analyse --out benchmarks/learning/results/exp2b
 
 Seeds are identical across structures (`7000 + 100 × arm-index + run`), and the run budget is
 1,228,800 agent-steps per run as in §7. At n = 3 per arm and structure the minimum detectable
-effect is d = 1.62 (two-sided alpha 0.05, 80% power) and d = 1.97 under the Holm family, so only a
-large effect is detectable; this is stated as a limit, not as a null result. The n = 10 campaign of
+effect is d = 3.07 (two-sided alpha 0.05, 80% power; 1.62 was the normal approximation, corrected
+in the AND-34 follow-up), so only a large effect is detectable; this is stated as a limit, not as
+a null result. The n = 10 campaign of
 the independent-reward arms remains gated on the compute decision and is not run here.
 
 ### 8.4 Measured results (n = 3 per arm and structure)
@@ -409,9 +440,9 @@ food/listener/tick):
 
 | structure | removal | shuffle | substitution | delay 1/2/4/8 | CIC nats [ceiling] | I(m;x_priv) |
 |---|---|---|---|---|---|---|
-| independent | -0.0002 | -0.0001 | -0.0003 | -0.0005 … +0.0005 | 1.8e-05 [0.13] | 0.005 |
-| team | +0.0007 | -0.0001 | 0.0000 | -0.0001 … -0.0001 | 4.5e-06 [0.23] | 0.007 |
-| kin | +0.0002 | +0.0003 | 0.0000 | +0.0001 … +0.0004 | 4.9e-06 [0.16] | 0.006 |
+| independent | -0.0002 | -0.0001 | -0.0003 | -0.0005 … +0.0005 | 1.8e-05 [0.19] | 0.0048 |
+| team | +0.0007 | -0.0001 | 0.0000 | -0.0001 … -0.0001 | 4.5e-06 [0.12] | 0.0066 |
+| kin | +0.0002 | +0.0003 | 0.0000 | +0.0001 … +0.0004 | 4.9e-06 [0.12] | 0.0056 |
 
 Nothing moves: no intervention on the learned arm costs a listener food or lifetime in any
 structure, CIC stays 3-4 orders of magnitude below its ceiling, no CIC flag survives, and no
@@ -446,10 +477,132 @@ relatives gain, so the bottleneck in this system is on the listening side (credi
 through a sparse arrival reward), not on the speaker's willingness. A bias that pays for talking
 cannot substitute for a learner that can attribute arrival to a cue.
 
-Limits, stated rather than smoothed: n = 3 per cell (MDE d = 1.62 at alpha 0.05, 1.97 under Holm,
-so only a large effect was detectable); one model size; one preset; mock task only; the kin arm's
+Limits, stated rather than smoothed: n = 3 per cell, so only a very large effect was detectable
+(exact two-sample MDE at alpha 0.05, 80% power: d = 3.07 for the between-run contrasts and
+d = 3.27 for the paired ones — an earlier draft quoted 1.62/1.97, which is the normal-approximation
+value and understates the requirement at this n; corrected here); one model size; one preset; mock task only; the kin arm's
 relatives come from a reproduction rule that changes population dynamics relative to §7 (which is
 why the `independent` structure is re-run here rather than borrowed from §7.6); H2.5 cross-play is
 not attempted. Nothing here is language; no candidate protocol was observed; and the reward
 structures are inductive biases, so they say nothing about whether unaided emergence would produce
 signalling at a larger budget.
+
+## 9. Scaffolded co-adaptation (AND-34, Experiment 2c)
+
+§8's numbers support two readings: listeners cannot exploit a learned channel, or a co-evolving
+pair never bootstraps one because early random messages carry no learnable signal. The oracle arm
+(0.669 vs 0.092) shows listeners *can* exploit an informative channel, which points at the second
+reading. This section tests it directly.
+
+### 9.1 The two cells
+
+| cell | protocol | label |
+|---|---|---|
+| `none` | trained exactly as the Experiment-2b arms | none |
+| `scaffold` | first third of the run: the environment writes the true patch direction into each listener (`oracle_messages=True`) while the speaker is held silent — the new `receive_only` channel mode masks the emitted-symbol head to SILENT, so the policy hears but cannot speak and pays no emission cost. Then the symbol head is released, the oracle is switched off, and the pair co-adapts for the remaining two thirds at an identical budget. | **SCAFFOLDING (INDUCTIVE BIAS)** |
+
+What the bias makes learnable, in one sentence: it gives the listener a reward-relevant gradient
+toward "move in the direction I am told" before it has to discover that a *speaker* could be the
+one doing the telling, which is exactly what a randomly initialised pair cannot get on its own.
+
+Labels: `learning/config.py:SCAFFOLD_LABEL`, `learning/comm.py` (`receive_only` docstring), a
+`cell` column in every Parquet table and `cell_label` in each `config.json`, and every table below.
+Nothing is ever pooled across cells.
+
+### 9.2 Commands
+
+```bash
+~/.capy/work/run_exp2c_all.sh   # two shards (one per cell), n = 5, 600 updates, interventions
+python -m experiments.exp2_comm analyse --out benchmarks/learning/results/exp2c
+```
+
+n = 5 per cell, identical seeds (7300-7304), budget and analysis as §8; exact MDE at alpha 0.05,
+80% power is d = 2.03 (between-run) and 1.69 (paired). The six-arm reference points are those of
+§8.4 (same preset, seeds and budget), not re-run.
+
+### 9.3 The mismatch test
+
+After release, the listener keeps its trained policy and the speaker it hears becomes an untrained
+one: every would-be emission is replaced by an independent uniform draw over the 16 symbols
+(`fresh_speaker`, `learning/interventions.py`). A protocol that exists only because the listener
+ignores messages does not degrade under it; a real one does. It is reported beside the standard
+`removal` intervention, with the same pairing (same policy, same worlds, same seeds).
+
+### 9.4 Measured results (n = 5 per cell, learned recurrent, independent reward)
+
+| cell | food/listener/tick [95% CI] | lifetime | H(m) / routine share | emit rate | delivery rate | CIC nats [ceiling] | I(m;x_priv) |
+|---|---|---|---|---|---|---|---|
+| `none` (plain) | 0.0921 [0.0837, 0.1004] | 124.5 | 2.40 / 0.24 | 0.0260 | 0.0730 | 1.1e-05 [0.38] | 0.0060 |
+| `scaffold` (BIAS) | 0.1168 [0.0984, 0.1352] | 125.0 | 2.38 / 0.23 | 0.1658 | 0.3925 | 1.4e-05 [1.55] | 0.0120 |
+
+All columns are means over the cell's five runs. (The first version of this table printed the
+first run's emitter and delivery rates, 0.0096/0.0274 and 0.0209/0.0606; the arm means are above.
+Emission is heavy-tailed across seeds in the scaffold cell, which is why the mean is far from that
+first run.)
+
+Reference points from §8.4 (`independent` structure, same preset and budget): no_comm 0.149,
+random_messages 0.118, oracle_messages (PRIVILEGED) 0.669, frozen_symbol_head 0.103.
+
+The scaffold is +0.0248 food/listener/tick (+27% on the point estimate, Cohen's d = 1.52 against
+the cell's own spread), Welch p = 0.056, p_holm = 0.169 (H2.6, added to the same Holm family at the
+brief's request and reported whether or not it clears): **not significant at n = 5, and below the
+cell's MDE (d = 2.03), so it is a direction, not a demonstrated gain.**
+
+Causal battery on the scaffold cell's learned arm (intact 0.1168; the scaffold cell emits on
+16.6% of agent-ticks at a 39% delivery rate, so there is plenty of signal to remove if any of it
+mattered):
+
+| intervention | food/listener/tick | delta from intact | paired p |
+|---|---|---|---|
+| removal | 0.1137 | -0.0031 | 0.35 |
+| shuffle | 0.1196 | +0.0028 | — |
+| substitution | 0.1147 | -0.0021 | — |
+| delay 1/2/4/8 | 0.1168 / 0.1188 / 0.1144 / 0.1150 | 0.0000 … -0.0018 | — |
+| **fresh_speaker (mismatch test)** | 0.1178 | **-0.0010** | **0.82** |
+
+Replacing the trained speaker with an untrained one does not hurt the listener at all, and neither
+does removing the channel: the released policy's food does not come through messages.
+
+### 9.5 What the scaffold actually did: learnable, then lost
+
+The training curves show the mechanism directly (food per agent-tick from
+`training_curve.parquet`, the last scaffold update and the first release updates):
+
+| seed | fd at update 199 (end of scaffold) | update 210 | update 300 | update 599 |
+|---|---|---|---|---|
+| 7300 | 0.715 | 0.219 | 0.182 | 0.230 |
+| 7301 | 1.109 | 0.254 | 0.254 | 0.154 |
+| 7302 | 0.377 | 0.230 | 0.172 | 0.246 |
+| 7303 | 0.824 | 0.197 | 0.188 | 0.236 |
+| 7304 | 0.303 | 0.189 | 0.270 | 0.168 |
+| mean | 0.666 | 0.218 | — | — |
+| plain cell, update 199 | 0.210 | 0.205 | 0.254 | 0.156 |
+
+Under the oracle the listener does learn to reach the patch (mean 0.666 by the end of the scaffold,
+one seed above 1.1 per agent-tick). Within ten updates of the release it is back at the plain
+cell's level and stays there: once the oracle is switched off, the only messages available are the
+speaker's untrained ones, which are uncorrelated with the patch, so the listener's gradient pushes
+it away from the channel and the speaker gets no gradient that would align anything. The scaffold
+installs the listener's half of a protocol and co-adaptation throws it away.
+
+### 9.6 Answer to the question, and what it licenses
+
+Does a documented incentive-plus-scaffold make functional signalling appear where plain training
+produces silence? **No.** The scaffold cell's food is not distinguishable from the plain cell's
+(p_holm = 0.17), and — the sharper result — its behaviour is causally independent of messages: the
+fresh-speaker mismatch test costs 0.001 food/listener/tick (p = 0.82) and channel removal costs
+0.003 (p = 0.35). Nothing here is a protocol; nothing here is language.
+
+The lever is now measured out at this scale: neither a biased incentive (§8) nor a scaffolded
+listener (§9) installs a communication protocol, and the mechanism is visible — the pair can learn
+to use a good speaker but cannot *create* one from a random one, because the release has no
+correlated signal for either side to climb. What remains, and what the compute decision is about,
+is budget and credit-assignment depth: more parallel worlds and more updates give a randomly
+initialised speaker more chances to become usefully correlated with a listener's success by
+accident, which is the only bridge this setup has.
+
+Limits: n = 5 per cell (MDE d = 2.03/1.69), one model size, one preset, one scaffold fraction
+(1/3), mock task only; a scaffold fraction sweep or a longer release were not run, and the
+no-scaffold large-budget version that could test the bootstrap claim is proposed, not run.
+Nothing here distinguishes "impossible at this scale" from "requires more compute"; it bounds what
+this budget buys.

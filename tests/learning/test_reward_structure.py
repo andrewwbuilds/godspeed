@@ -179,3 +179,32 @@ def test_runner_labels_every_arm_and_keeps_experiment_two_run_ids():
     assert kin.kin_capacity == env.cfg.num_slots * (env.cfg.max_steps + 1)
     assert run_id_for("no_comm", 7000, "independent") == "no_comm-s7000"
     assert run_id_for("no_comm", 7000, "kin") == "no_comm-kin-s7000"
+
+
+def test_report_columns_are_arm_means_not_one_run():
+    """Regression for the generator bug that published one seed's values as an arm mean."""
+    from experiments.exp2_comm import _arm_means
+
+    rs = [
+        {"emit_rate": 0.0, "message_rate": 0.0, "emit_entropy": float("nan"),
+         "routine_symbol_share": float("nan")},
+        {"emit_rate": 0.10, "message_rate": 0.40, "emit_entropy": 2.0,
+         "routine_symbol_share": 0.5},
+        {"emit_rate": 0.20, "message_rate": 0.50, "emit_entropy": 2.4,
+         "routine_symbol_share": 0.7},
+    ]
+    stats = [
+        {"reward_structure": "independent", "cell": "none", "arm": "learned_recurrent",
+         "statistic": "cic", "observed": 1e-06},
+        {"reward_structure": "independent", "cell": "none", "arm": "learned_recurrent",
+         "statistic": "cic", "observed": 3e-06},
+        {"reward_structure": "independent", "cell": "none", "arm": "learned_recurrent",
+         "statistic": "task_mi", "observed": 0.01},
+    ]
+    means = _arm_means(rs, stats, "independent", "none", "learned_recurrent")
+    assert means["emit_rate"] == pytest.approx(0.1)
+    assert means["message_rate"] == pytest.approx(0.3)
+    assert means["emit_entropy"] == pytest.approx(2.2)
+    assert means["routine_symbol_share"] == pytest.approx(0.6)
+    assert means["cic"] == pytest.approx(2e-06)
+    assert means["task_mi"] == pytest.approx(0.01)

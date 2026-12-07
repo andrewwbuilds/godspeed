@@ -14,6 +14,11 @@ intervention          operation
 ``substitution``      every symbol is replaced by the symbol speakers use most for the
                       opposite patch direction (a fixed relabeling)
 ``delay``             the tick-``t`` delivery is replaced by the delivery of ``t - k``
+``fresh_speaker``     **MISMATCH TEST (Experiment 2c)** every symbol an agent would have
+                      emitted is replaced by an independent uniform draw from the 16 symbols,
+                      i.e. the listener keeps its trained policy but the speaker it hears is an
+                      untrained one. A protocol that only exists because the listener ignores
+                      messages does not degrade; a real one does.
 ====================  ======================================================================
 
 The metrics these interventions feed are described in docs/learning/communication.md.
@@ -32,7 +37,9 @@ from flax import struct
 from contracts import NO_MESSAGE, NUM_SYMBOLS, SILENT, Observation
 from learning.comm import apply_comm_ablation
 
-InterventionKind = Literal["none", "removal", "shuffle", "substitution", "delay"]
+InterventionKind = Literal[
+    "none", "removal", "shuffle", "substitution", "delay", "fresh_speaker"
+]
 
 MAX_DELAY = 8
 
@@ -96,6 +103,10 @@ def apply_intervention(
         mapped = table[jnp.clip(sig, 0, NUM_SYMBOLS)]
         mapped = jnp.where(sig == NO_MESSAGE, NO_MESSAGE, mapped)
         return obs.replace(received_signals=mapped), buffer
+    if kind == "fresh_speaker":
+        # The speaker side of this intervention is applied where actions are sampled
+        # (learning.comm_eval); reception is untouched.
+        return obs, buffer
     if kind == "delay":
         if buffer is None:
             raise ValueError("delay needs a DelayBuffer")
