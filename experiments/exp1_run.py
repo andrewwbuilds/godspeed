@@ -168,36 +168,46 @@ def learned_config(env, arm: str, args) -> TrainConfig:
     )
 
 
-def guard_existing(args) -> None:
+def agent_step_budget(args, env) -> int:
+    """Training agent-steps this cell will consume (0 for baselines, which do not train)."""
+    if args.arm not in LEARNED:
+        return 0
+    updates, worlds = DEFAULT_BUDGET.get(args.task, (60, 16))
+    updates = args.updates or updates
+    worlds = args.worlds or worlds
+    return updates * 128 * worlds * env.cfg.num_slots
+
+
+def guard_existing(args, budget: int) -> None:
     """Refuse to overwrite a run whose manifest records a different agent-step budget.
 
-    ``run_id`` does not encode the budget, so two shards training the same (arm, task, seed)
-    with different ``--updates`` would otherwise silently replace one another and change the
-    budget behind an already reported number.
+    The budget is part of ``run_id``, so this can only fire on a tree written before that
+    change (see ``experiments/exp1_migrate_run_ids.py``); it stays as the last line of defence
+    against silently changing the budget behind an already reported number.
     """
     path = os.path.join(
-        args.out, "runs", f"arm={args.arm}", f"run_id={_run_id(args)}", "run_manifest.parquet"
+        args.out, "runs", f"arm={args.arm}", f"run_id={_run_id(args, budget)}",
+        "run_manifest.parquet"
     )
     if not os.path.exists(path):
         return
     import pyarrow.parquet as pq
 
     existing = pq.read_table(path).to_pylist()[0]["agent_step_budget"]
-    env, _ = make_envs(args.task)
-    updates = args.updates or DEFAULT_BUDGET.get(args.task, (60, 16))[0]
-    worlds = args.worlds or DEFAULT_BUDGET.get(args.task, (60, 16))[1]
-    new = updates * 128 * worlds * env.cfg.num_slots if args.arm in LEARNED else 0
-    if int(existing) != int(new):
+    if int(existing) != int(budget):
         raise SystemExit(
-            f"refusing to overwrite {path}: existing budget {existing} != new budget {new}. "
+            f"refusing to overwrite {path}: existing budget {existing} != new budget {budget}. "
             "Use a different --tag."
         )
 
 
-def _run_id(args) -> str:
-    run_id = f"{args.arm}-{args.task}-s{args.seed}"
-    if args.gamma != 0.99:
-        run_id += f"-g{args.gamma}"
+def _run_id(args, budget: int) -> str:
+    """``<arm>-<task>-s<seed>-g<gamma>-b<agent-step budget>``.
+
+    The budget is part of the identity: without it two shards training the same cell at
+    different budgets silently replaced one another (the MAPPO shard hit exactly this).
+    """
+    run_id = f"{args.arm}-{args.task}-s{args.seed}-g{args.gamma}-b{budget}"
     if args.tag:
         run_id += f"-{args.tag}"
     return run_id
@@ -275,7 +285,6 @@ def main() -> None:
     args = ap.parse_args()
 
     t0 = time.time()
-    guard_existing(args)
     over = {}
     for item in args.override:
         k, _, v = item.partition("=")
@@ -287,7 +296,9 @@ def main() -> None:
             except ValueError:
                 over[k] = v
     env, held = make_envs(args.task, **over)
-    run_id = _run_id(args)
+    budget_tag = agent_step_budget(args, env)
+    guard_existing(args, budget_tag)
+    run_id = _run_id(args, budget_tag)
     out = os.path.join(args.out, "runs")
     metrics, budget = {}, 0
 
@@ -300,9 +311,7 @@ def main() -> None:
         )
         train = jax.jit(make_train(cfg, env, cfg.ppo.total_updates))
         state, _, metrics = train(jax.random.PRNGKey(args.seed))
-        budget = (
-            cfg.ppo.total_updates * cfg.ppo.rollout_len * cfg.ppo.num_worlds * env.cfg.num_slots
-        )
+        budget = budget_tag
         if args.checkpoint:
             save_training_state(state, os.path.join(args.out, "checkpoints", run_id))
         state = state.replace(policy_id=jnp.zeros((1, env.cfg.num_slots), jnp.int32))

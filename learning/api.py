@@ -25,7 +25,7 @@ from flax import struct
 
 from contracts import AgentAction, Observation
 from learning import checkpoint as _ckpt
-from learning.comm import apply_comm_ablation, comm_gate
+from learning.comm import apply_channel, apply_comm_ablation, comm_gate
 from learning.config import TrainConfig
 from learning.policy import apply_policies, init_single, init_stacked
 from learning.ppo import make_optimizer, ppo_update
@@ -118,7 +118,8 @@ def act(
     cfg = policy_state.config
     mode = comm_ablation or cfg.ppo.comm_ablation
     k_comm, k_act = jax.random.split(rng)
-    obs = apply_comm_ablation(observations, mode, k_comm)
+    obs = apply_channel(observations, cfg.ppo.comm_mode, k_comm)
+    obs = apply_comm_ablation(obs, mode, k_comm)
     if reset is None:
         reset = jnp.zeros(memory.shape[:-1], bool)
     if cfg.agent.critic == "centralized" and privileged is None:
@@ -132,7 +133,7 @@ def act(
         reset,
         policy_state.policy_id,
         k_act,
-        comm_gate=comm_gate(mode),
+        comm_gate=comm_gate(mode, cfg.ppo.comm_mode),
         privileged=privileged if cfg.agent.critic == "centralized" else None,
         deterministic=deterministic,
     )

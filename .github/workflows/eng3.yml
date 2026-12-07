@@ -23,6 +23,8 @@ jobs:
           pip install -e ".[dev,server,analytics]"
       - name: Ruff
         run: ruff check .
+      - name: Docs commands exist
+        run: python -m benchmarks.check_docs_commands --run --jobs 4
       - name: Pytest (learning + server + emergence)
         run: pytest tests/learning tests/server tests/emergence -q
 

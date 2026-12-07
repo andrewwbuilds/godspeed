@@ -65,7 +65,9 @@ WORLD = dict(
 FOOD = dict(food=30, spawn_attempts=3, spawn_prob=0.5)
 
 
-def build_config(regime: str, rollout_len: int, seq_len: int) -> tuple[HybridConfig, object]:
+def build_config(
+    regime: str, rollout_len: int, seq_len: int, lr: float = 3e-4
+) -> tuple[HybridConfig, object]:
     sel = SelectionConfig(**WORLD)
     pc = population_config(sel)
     inh = InheritanceConfig(
@@ -85,7 +87,7 @@ def build_config(regime: str, rollout_len: int, seq_len: int) -> tuple[HybridCon
                 seq_len=seq_len,
                 num_epochs=4,
                 num_minibatches=1,
-                lr=3e-4,
+                lr=lr,
                 ent_coef=0.01,
                 sharing="independent",
                 num_policies=sel.num_slots,
@@ -100,8 +102,15 @@ def build_config(regime: str, rollout_len: int, seq_len: int) -> tuple[HybridCon
     return cfg, env
 
 
-def run(regime: str, seed: int, generations: int, rollout_len: int, seq_len: int) -> dict:
-    cfg, env = build_config(regime, rollout_len, seq_len)
+def run(
+    regime: str,
+    seed: int,
+    generations: int,
+    rollout_len: int,
+    seq_len: int,
+    lr: float = 3e-4,
+) -> dict:
+    cfg, env = build_config(regime, rollout_len, seq_len, lr)
     train = make_train(cfg, env, generations)
     t0 = time.time()
     state, metrics = train(jax.random.PRNGKey(100 + seed))
@@ -139,6 +148,8 @@ def run(regime: str, seed: int, generations: int, rollout_len: int, seq_len: int
             np.nansum(m["birth_to_parent_birth_distance"] * m["births"])
             / max(float(m["births"].sum()), 1.0)
         ),
+        "param_drift_mean": float(np.nanmean(m["param_drift"])),
+        "param_drift_last": float(m["param_drift"][-1]),
         "birth_to_parent_learned_distance": float(
             np.nansum(m["birth_to_parent_learned_distance"] * m["births"])
             / max(float(m["births"].sum()), 1.0)
@@ -158,6 +169,7 @@ def run(regime: str, seed: int, generations: int, rollout_len: int, seq_len: int
             "policy_divergence",
             "food",
             "approx_kl",
+            "param_drift",
         )
     }
     return {"row": row, "trace": trace, "state": state}
@@ -178,6 +190,7 @@ def summarize(rows: list[dict]) -> dict:
         "birth_to_parent_birth_distance",
         "birth_to_parent_learned_distance",
         "kl_mean",
+        "param_drift_mean",
         "food_per_generation",
     ]
     out = {}

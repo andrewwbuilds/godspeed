@@ -65,7 +65,7 @@ def unroll_sequences(cfg: TrainConfig, params: Any, d: dict):
     net = network(cfg.agent)
     tm = lambda x: jnp.swapaxes(x, 0, 1)  # noqa: E731
     seq = jax.tree.map(tm, {k: d[k] for k in ("obs", "action", "reset", "privileged")})
-    gate = comm_gate(cfg.ppo.comm_ablation)
+    gate = comm_gate(cfg.ppo.comm_ablation, cfg.ppo.comm_mode)
     priv = seq["privileged"] if cfg.agent.critic == "centralized" else None
 
     def step(mem, x):
@@ -75,6 +75,11 @@ def unroll_sequences(cfg: TrainConfig, params: Any, d: dict):
 
     xs = (seq["obs"], seq["action"], seq["reset"], priv)
     _, (logp, ent, value, head_ent) = jax.lax.scan(step, d["memory0"], xs)
+    if not cfg.ppo.symbol_entropy_bonus:
+        # The symbol head receives no exploration bonus in Experiment 2: emission is never
+        # rewarded or shaped, so it can only be learned through the task return.
+        head_ent = {k: v for k, v in head_ent.items() if k != "emitted_symbol"}
+        ent = sum(head_ent.values())
     return tm(logp), tm(ent), tm(value), jax.tree.map(tm, head_ent)
 
 
@@ -149,6 +154,16 @@ def build_sequences(traj: Trajectory, adv: jax.Array, ret: jax.Array, ppo: PPOCo
     return d
 
 
+def freeze_symbol_grads(grads: Any) -> Any:
+    """Zero every gradient that lands in the emitted-symbol head (arm vi: frozen at init)."""
+
+    def leaf(path, g):
+        frozen = any(getattr(k, "key", k) == "emitted_symbol" for k in path)
+        return jnp.zeros_like(g) if frozen else g
+
+    return jax.tree.map_with_path(leaf, grads)
+
+
 def _total_loss(cfg: TrainConfig, params: Any, mb: dict):
     ppo = cfg.ppo
     if ppo.sharing == "independent":
@@ -197,6 +212,8 @@ def ppo_update(state: TrainingState, traj: Trajectory, rng: jax.Array):
         params, opt_state, nan_skips = carry
         mb = jax.tree.map(lambda x: x[idx], data)
         (_, metrics), grads = grad_fn(params, mb)
+        if ppo.freeze_symbol_head:
+            grads = freeze_symbol_grads(grads)
 
         def per_policy(g, o, p, loss, n):
             ok = jnp.isfinite(loss) & _finite_tree(g) & (n > 0)
