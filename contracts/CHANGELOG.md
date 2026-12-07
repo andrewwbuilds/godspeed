@@ -3,6 +3,19 @@
 Status: **PROPOSAL from Engineer 2, awaiting Engineers 1 and 3.** Every change to contracts/
 is recorded here with its author and reason.
 
+## 0.2.0 — 2026-12-06 (PROPOSAL from Engineer 1, awaiting Engineers 2 and 3)
+
+- `ActionType` gains `REST = 8`, `REPRODUCE = 9`, `WRITE = 10`, `READ = 11`, appended so codes
+  0–7 are unchanged. `NUM_ACTION_TYPES = 12`. Reason: these are primitive physical actions in
+  the world-simulation spec (§7). V0 said REPRODUCE is decided by Engineer 1 "unless Engineer 1
+  requests it as an action", and this is that request. Reproduction stays an energetically
+  costly, physically gated attempt, never automatic. WRITE/READ are persistent tile marks
+  (environmental information storage). REST lowers metabolism and speeds recovery.
+- Engineer 1's adapter (`simulation/contract_v0.py`) maps these to the engine and uses
+  `num_parameters = 8` through `ContractConfig`. The default `P = 4` is unchanged.
+- Breaking for mask shapes (`[8, ...]` -> `[12, ...]`): mocks and models that hard-code 8 need
+  updating, so this bumps `SCHEMA_VERSION` to 0.2.0.
+
 ## 0.1.0 — 2026-12-05 (Engineer 2 Foundation thread, GODS crew)
 
 Initial implementation of the Captain's CONTRACT_V0 as flax.struct pytrees, validators and

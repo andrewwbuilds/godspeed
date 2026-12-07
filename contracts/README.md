@@ -1,4 +1,4 @@
-# contracts/ — learning-side contract, schema 0.1.0
+# contracts/ — learning-side contract, schema 0.2.0
 
 > **Status: PROPOSAL from Engineer 2 (Neural Intelligence & Emergent Learning), awaiting review
 > by Engineer 1 (World Simulation) and Engineer 3 (Engine, Visualization & Analytics).**
@@ -35,7 +35,7 @@ ok = c.action_is_valid(action, obs.action_mask)  # jit-safe bool [W, A]
 | `SILENT` | 16 | `emitted_symbol` value for "emit nothing" (no energy cost) |
 | `NO_TARGET` | `Ka + Ko` (24) | `target_id` value for "no target" (`cfg.no_target` for non-default sizes) |
 | `DIRECTION_NONE` | 8 | no direction |
-| `ActionType` | `NOOP=0, MOVE=1, CONSUME=2, PICKUP=3, DROP=4, GIVE=5, ATTACK=6, MANIPULATE=7` | |
+| `ActionType` | `NOOP=0, MOVE=1, CONSUME=2, PICKUP=3, DROP=4, GIVE=5, ATTACK=6, MANIPULATE=7, REST=8, REPRODUCE=9, WRITE=10, READ=11` | 8–11 proposed in 0.2.0 by Engineer 1 |
 
 ## Observation (per agent slot)
 
@@ -56,7 +56,7 @@ ok = c.action_is_valid(action, obs.action_mask)  # jit-safe bool [W, A]
 
 | head | size (default) | meaning |
 |---|---|---|
-| `action_type` | 8 | `ActionType` |
+| `action_type` | 12 | `ActionType` |
 | `target_id` | `Ka + Ko + 1` = 25 | `0..Ka-1` index into this tick's `nearby_agents`; `Ka..Ka+Ko-1` index into `nearby_objects` (offset by Ka); `Ka+Ko` = `NO_TARGET` |
 | `direction` | 9 | `Direction` |
 | `parameter` | `P` = 4 | discretised amount/intensity; meaning per action type documented by the environment |
@@ -65,8 +65,8 @@ ok = c.action_is_valid(action, obs.action_mask)  # jit-safe bool [W, A]
 `target_id` indexes the observation the action was chosen from (obs at tick t). The simulation
 resolves it to an entity; the policy never sees entity ids.
 
-REPRODUCE is not an action in v0: reproduction is decided by Engineer 1's simulation rules
-unless Engineer 1 requests it as an action.
+REPRODUCE is an action from 0.2.0 (requested by Engineer 1). It is an attempt: the simulation
+checks physical eligibility (energy, maturity, cooldown, free tile, free slot) and charges the cost.
 
 ## ActionMask
 
@@ -128,7 +128,7 @@ config values that environments must document.
 
 ## Events (Parquet, for Engineer 3)
 
-All event tables carry `schema_version = "0.1.0"` as a column and in the Parquet key-value
+All event tables carry `schema_version = "0.2.0"` as a column and in the Parquet key-value
 metadata (`contract`, `schema_version`). `payload`/`parameters` are flat dicts encoded as a
 JSON object string (`schemas.encode_payload`). Locations are `fixed_size_list<float32, 2>`
 `(row, col)`. Use `schemas.to_table / write_table / read_table`; `validate_table` allows extra
@@ -138,7 +138,7 @@ columns (e.g. `data_label`) after the contract columns.
 
 | column | type | null | meaning |
 |---|---|---|---|
-| schema_version | string | no | "0.1.0" |
+| schema_version | string | no | "0.2.0" |
 | world_id | int32 | no | world index within a run |
 | tick | int64 | no | tick at which the event happened |
 | event_type | string | no | e.g. `death`, `consume`, `give`, `attack`, `emit` (vocabulary owned by Engineer 1) |
@@ -151,7 +151,7 @@ columns (e.g. `data_label`) after the contract columns.
 
 | column | type | null | meaning |
 |---|---|---|---|
-| schema_version | string | no | "0.1.0" |
+| schema_version | string | no | "0.2.0" |
 | world_id | int32 | no | added (see CHANGELOG) |
 | tick | int64 | no | added (see CHANGELOG) |
 | parent_id | int64 | yes | null for spontaneous/initial births |
@@ -163,7 +163,7 @@ columns (e.g. `data_label`) after the contract columns.
 
 | column | type | meaning |
 |---|---|---|
-| schema_version | string | "0.1.0" |
+| schema_version | string | "0.2.0" |
 | world_id | int32 | |
 | tick | int64 | |
 | terrain | list<list<int32>> | `[H][W]` terrain codes (environment-documented) |
@@ -178,7 +178,7 @@ columns (e.g. `data_label`) after the contract columns.
 
 | column | type | null | meaning |
 |---|---|---|---|
-| schema_version | string | no | "0.1.0" (added) |
+| schema_version | string | no | "0.2.0" (added) |
 | world_id | int32 | no | |
 | scheduled_tick | int64 | no | |
 | intervention_type | string | no | vocabulary owned by Engineers 1 and 3 |
@@ -189,7 +189,7 @@ columns (e.g. `data_label`) after the contract columns.
 
 | column | type | null | meaning |
 |---|---|---|---|
-| schema_version | string | no | "0.1.0" |
+| schema_version | string | no | "0.2.0" |
 | run_id | string | no | independent run identifier (the experimental unit) |
 | seed | int64 | no | run seed |
 | world_id | int32 | yes | null for run-level aggregates |
