@@ -20,9 +20,10 @@ from typing import Any, NamedTuple
 import jax
 import jax.numpy as jnp
 
-from contracts import Observation, StepInfo
-from learning.comm import apply_comm_ablation, comm_gate
+from contracts import SILENT, Observation, StepInfo
+from learning.comm import apply_channel, apply_comm_ablation, comm_gate
 from learning.config import TrainConfig
+from learning.genealogy import advance_roots, empty_roots, kin_of_slots
 from learning.policy import apply_policies
 from learning.rewards import compute_reward
 from learning.types import TrainingState, Trajectory
@@ -54,7 +55,8 @@ def reset_envs(env, key: jax.Array, num_worlds: int) -> RunnerState:
 def policy_forward(state: TrainingState, obs, info, memory, key, deterministic=False):
     cfg = state.config
     k_comm, k_act = jax.random.split(key)
-    obs_in = apply_comm_ablation(obs, cfg.ppo.comm_ablation, k_comm)
+    obs_in = apply_channel(obs, cfg.ppo.comm_mode, k_comm)
+    obs_in = apply_comm_ablation(obs_in, cfg.ppo.comm_ablation, k_comm)
     priv = privileged_features(obs, info.alive)
     mem_new, out = apply_policies(
         cfg.agent,
@@ -65,7 +67,7 @@ def policy_forward(state: TrainingState, obs, info, memory, key, deterministic=F
         info.born,
         state.policy_id,
         k_act,
-        comm_gate=comm_gate(cfg.ppo.comm_ablation),
+        comm_gate=comm_gate(cfg.ppo.comm_ablation, cfg.ppo.comm_mode),
         privileged=priv if cfg.agent.critic == "centralized" else None,
         deterministic=deterministic,
     )
@@ -82,9 +84,10 @@ def collect_rollout(
 ):
     """Scan ``rollout_len`` ticks. Returns (state, runner, Trajectory, per-tick stats [T, W])."""
     cfg: TrainConfig = state.config
+    kin_capacity = cfg.reward.kin_capacity if cfg.reward.structure == "kin" else 0
 
     def body(carry, k):
-        st, rs = carry
+        st, rs, roots = carry
         k_pol, k_env, k_boot = jax.random.split(k, 3)
         obs, info = rs.obs, rs.info
         valid = info.alive
@@ -94,7 +97,16 @@ def collect_rollout(
         )
         terminated = ninfo.terminated & valid
         truncated = ninfo.truncated & valid & ~terminated
-        reward = compute_reward(cfg.reward, ninfo, valid, info.energy, cfg.ppo.gamma)
+        episode_end = env_state.tick < rs.env_state.tick
+        kin = None
+        if kin_capacity:
+            # KIN REWARD (INDUCTIVE BIAS): the mock state's parent_id is the only lineage source.
+            parent_id = getattr(env_state, "parent_id", None)
+            if parent_id is None:
+                raise ValueError("reward structure 'kin' needs an environment exposing parent_id")
+            roots = advance_roots(roots, parent_id, ninfo.agent_id, episode_end)
+            kin = kin_of_slots(roots, ninfo.agent_id)
+        reward = compute_reward(cfg.reward, ninfo, valid, info.energy, cfg.ppo.gamma, kin=kin)
         no_reset = ninfo.replace(born=jnp.zeros_like(ninfo.born), alive=valid & ~terminated)
         boot = jax.lax.cond(
             jnp.any(truncated),
@@ -102,7 +114,6 @@ def collect_rollout(
             lambda: jnp.zeros_like(out.value),
         )
         boot = jnp.where(truncated, boot, 0.0)
-        episode_end = env_state.tick < rs.env_state.tick
         mem_next = jnp.where((terminated | ninfo.born)[..., None], 0.0, mem_new)
         tr = dict(
             obs=obs_in,
@@ -128,6 +139,9 @@ def collect_rollout(
             energy=jnp.sum(jnp.where(valid, info.energy, 0.0), axis=-1),
             lifetime_at_death=jnp.sum(jnp.where(terminated, info.age + 1, 0), axis=-1),
             episode_end=episode_end,
+            emissions=jnp.sum(
+                jnp.where(valid, out.action.emitted_symbol != SILENT, False), axis=-1
+            ),
         )
         st = st.replace(
             memory=mem_next,
@@ -135,10 +149,11 @@ def collect_rollout(
             env_steps=st.env_steps + valid.shape[0],
             agent_steps=st.agent_steps + jnp.sum(valid).astype(jnp.int32),
         )
-        return (st, RunnerState(env_state, nobs, ninfo)), (tr, stats)
+        return (st, RunnerState(env_state, nobs, ninfo), roots), (tr, stats)
 
+    roots = empty_roots(runner.info.alive.shape[0], kin_capacity) if kin_capacity else None
     keys = jax.random.split(key, cfg.ppo.rollout_len)
-    (state, runner), (tr, stats) = jax.lax.scan(body, (state, runner), keys)
+    (state, runner, _roots), (tr, stats) = jax.lax.scan(body, (state, runner, roots), keys)
     k_last = jax.random.fold_in(key, 1)
     last_value = _value_only(state, runner.obs, runner.info, state.memory, k_last)
     traj = Trajectory(
@@ -157,6 +172,11 @@ _value_only_jit = jax.jit(_value_only)
 @jax.jit
 def _outcome(state: TrainingState, rec: dict, final_obs, ninfo, key):
     cfg = state.config
+    if cfg.reward.structure != "independent":
+        raise ValueError(
+            "reward structure 'team'/'kin' is only wired into collect_rollout; the host-side "
+            "RolloutCollector needs the lineage roots threaded through observe()"
+        )
     valid = rec["valid"]
     terminated = ninfo.terminated & valid
     truncated = ninfo.truncated & valid & ~terminated

@@ -37,6 +37,7 @@ class PolicyOutput(NamedTuple):
     value: jax.Array
     head_log_probs: dict[str, jax.Array]
     head_entropy: dict[str, jax.Array]
+    head_logits: dict[str, jax.Array]
 
 
 def masked_pool(h: jax.Array, mask: jax.Array) -> jax.Array:
@@ -245,7 +246,9 @@ class ActorCritic(nn.Module):
             v_in = core
         v = nn.relu(nn.Dense(cfg.head_dim, name="critic_torso")(v_in))
         value = nn.Dense(1, name="value")(v)[..., 0]
-        return memory, PolicyOutput(AgentAction(**chosen), log_prob, ent, value, head_lp, head_ent)
+        return memory, PolicyOutput(
+            AgentAction(**chosen), log_prob, ent, value, head_lp, head_ent, logits
+        )
 
 
 def zeros_memory(cfg: AgentConfig, batch_shape: tuple[int, ...]) -> jax.Array:

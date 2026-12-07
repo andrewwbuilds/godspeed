@@ -363,6 +363,9 @@ def run_generation(
         "trait_var": jnp.sum(jnp.where(alive, trait**2, 0.0)) / jnp.maximum(alive_sum, 1.0)
         - mean**2,
         "policy_divergence": policy_divergence(new_state.training.params, alive),
+        "param_drift": param_drift(
+            new_state.pop.policy_params, new_state.pop.genomes.neural, alive
+        ),
         "birth_to_parent_birth_distance": dist_birth,
         "birth_to_parent_learned_distance": dist_learned,
     }
@@ -388,6 +391,22 @@ def make_train(
         )
 
     return jax.jit(train)
+
+
+def param_drift(params: Any, birth: Any, alive: jax.Array) -> jax.Array:
+    """Mean L2 distance between each living agent's learned and birth parameters.
+
+    This is the within-lifetime drift that Lamarckian inheritance transmits: comparing it with the
+    mutation distance (the L2 norm of the heredity noise applied at birth) says whether weight
+    inheritance can carry any information the mutation would not have supplied anyway.
+    """
+    from jax.flatten_util import ravel_pytree
+
+    flat = jax.vmap(lambda p: ravel_pytree(p)[0])(params)
+    base = jax.vmap(lambda p: ravel_pytree(p)[0])(birth)
+    alive = alive.reshape(-1)
+    d = jnp.sqrt(jnp.sum((flat - base) ** 2, axis=-1))
+    return jnp.sum(jnp.where(alive, d, 0.0)) / jnp.maximum(jnp.sum(alive), 1.0)
 
 
 def policy_divergence(params: Any, alive: jax.Array) -> jax.Array:

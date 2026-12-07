@@ -5,13 +5,21 @@ python benchmarks/learning/render_results.py benchmarks/learning/results_cpu.jso
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 
 
-def main() -> None:
-    path = sys.argv[1] if len(sys.argv) > 1 else "benchmarks/learning/results_cpu.json"
-    d = json.load(open(path))
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Render a bench_engine results JSON into markdown.")
+    ap.add_argument(
+        "path",
+        nargs="?",
+        default="benchmarks/learning/results_cpu.json",
+        help="bench results written by bench_engine.py (default: %(default)s)",
+    )
+    args = ap.parse_args(argv)
+    with open(args.path) as fh:
+        d = json.load(fh)
     m = d["meta"]
     print(
         f"Measured on {m['cpu_count']} vCPU (`{m['machine']}`), JAX {m['jax']} "
