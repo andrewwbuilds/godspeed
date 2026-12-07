@@ -808,6 +808,35 @@ def _mean_ci(values):
     return mean_ci95(np.asarray(values, np.float64))
 
 
+def _arm_means(rs, stat_rows, structure: str, cell: str, arm: str) -> dict:
+    """Per-run values averaged over the arm's runs — the experimental unit, never one run.
+
+    Emitter rate, delivery rate, H(m), routine-symbol share, CIC and I(m;x_priv) are all per-run
+    quantities: reporting one run's value in a table of arm means published a single seed as if it
+    were the arm (the AND-34 correction).
+    """
+
+    def mean_of(rows, key):
+        vals = np.asarray([r[key] for r in rows], np.float64) if rows else np.array([])
+        if vals.size == 0 or np.all(np.isnan(vals)):
+            return float("nan")
+        return float(np.nanmean(vals))  # a run that never emitted has no H(m) to average
+
+    def stat_mean(name):
+        rows = [r for r in stat_rows if r["reward_structure"] == structure
+                and r["cell"] == cell and r["arm"] == arm and r["statistic"] == name]
+        return mean_of(rows, "observed")
+
+    return {
+        "emit_rate": mean_of(rs, "emit_rate"),
+        "message_rate": mean_of(rs, "message_rate"),
+        "emit_entropy": mean_of(rs, "emit_entropy"),
+        "routine_symbol_share": mean_of(rs, "routine_symbol_share"),
+        "cic": stat_mean("cic"),
+        "task_mi": stat_mean("task_mi"),
+    }
+
+
 def _cell_section(lines: list[str], structure: str, cell: str, summaries, stat_rows) -> None:
     label = STRUCTURE_LABELS[structure]
     if cell != "none":
@@ -833,29 +862,33 @@ def _cell_section(lines: list[str], structure: str, cell: str, summaries, stat_r
               if r["reward_structure"] == structure and r["cell"] == cell
               and r["arm"] == arm}
         cic = st.get("cic", {})
-        task = st.get("task_mi", {})
         cic_hits = [r for r in stat_rows
                     if r["reward_structure"] == structure and r["cell"] == cell
                     and r["arm"] == arm and r["statistic"] == "cic" and r["p"] < 0.05]
         cic_flags = [r for r in stat_rows
                      if r["reward_structure"] == structure and r["cell"] == cell
                      and r["arm"] == arm and r["statistic"] == "cic" and r["informative"]]
-        routine = float(np.mean([r["routine_symbol_share"] for r in rs]))
-        entropy_mean = float(np.mean([r["emit_entropy"] for r in rs]))
+        means = _arm_means(rs, stat_rows, structure, cell, arm)
+        routine, entropy_mean = means["routine_symbol_share"], means["emit_entropy"]
         h_text = (f"{entropy_mean:.2f} / {routine:.2f}"
                   if np.isfinite(entropy_mean) else "0 / n/a")
+        emit_mean, delivery_mean = means["emit_rate"], means["message_rate"]
+        cic_obs, task_obs = means["cic"], means["task_mi"]
         lines.append(
             f"| {arm} | {len(rs)} | {m:.4f} [{lo:.4f}, {hi:.4f}] | {lm:.1f} [{llo:.1f}, {lhi:.1f}] "
-            f"| {cic.get('observed', float('nan')):.3g} "
+            f"| {cic_obs:.3g} "
             f"[{cic.get('ceiling', float('nan')):.3g}] "
-            f"| {len(cic_hits)}/{len(rs)} | {task.get('observed', float('nan')):.3g} "
-            f"| {h_text} | {rs[0]['emit_rate']:.4f} | {rs[0]['message_rate']:.4f} "
+            f"| {len(cic_hits)}/{len(rs)} | {task_obs:.3g} "
+            f"| {h_text} | {emit_mean:.4f} | {delivery_mean:.4f} "
             f"| {len(cic_flags)}/{len(rs)} |"
         )
     lines += ["",
-              "H(m) is the pooled entropy of emitted symbols in nats and routine share the share "
-              "of emissions carried by the single most frequent symbol (§A3.6: CIC = H(m) for a "
-              "fixed map, so both are reported beside it).", ""]
+              "Every column is the mean over the cell's runs (the experimental unit). food, "
+              "lifetime, CIC, I(m;x_priv), H(m), routine share, emit rate and delivery rate are "
+              "per-run values averaged over runs; H(m) is the per-run pooled entropy of emitted "
+              "symbols in nats and routine share the share of emissions carried by the single "
+              "most frequent symbol (§A3.6: CIC = H(m) for a fixed map, so both are reported "
+              "beside it).", ""]
 
     iv_rows = [(lbl, [r for r in summaries if r["reward_structure"] == structure
                       and r["cell"] == cell and r["arm"] == "learned_recurrent"

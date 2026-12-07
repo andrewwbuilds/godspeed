@@ -8,9 +8,9 @@ A `scaffold` cell is SCAFFOLDING (INDUCTIVE BIAS): the oracle writes the true di
 
 | arm | runs | food/listener/tick [95% CI] | lifetime [95% CI] | CIC nats [ceiling] | CIC p<0.05 | I(m;x_priv) | H(m) | routine symbol share | emit rate | delivery rate | CIC-flag runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| learned_recurrent | 5 | 0.0921 [0.0837, 0.1004] | 124.5 [121.7, 127.4] | 5.76e-07 [0.381] | 1/5 | 0.00934 | 2.40 / 0.24 | 0.0096 | 0.0274 | 1/5 |
+| learned_recurrent | 5 | 0.0921 [0.0837, 0.1004] | 124.5 [121.7, 127.4] | 1.1e-05 [0.381] | 1/5 | 0.00603 | 2.40 / 0.24 | 0.0260 | 0.0730 | 1/5 |
 
-H(m) is the pooled entropy of emitted symbols in nats and routine share the share of emissions carried by the single most frequent symbol (§A3.6: CIC = H(m) for a fixed map, so both are reported beside it).
+Every column is the mean over the cell's runs (the experimental unit). food, lifetime, CIC, I(m;x_priv), H(m), routine share, emit rate and delivery rate are per-run values averaged over runs; H(m) is the per-run pooled entropy of emitted symbols in nats and routine share the share of emissions carried by the single most frequent symbol (§A3.6: CIC = H(m) for a fixed map, so both are reported beside it).
 
 ### Interventions on the learned-recurrent arm
 
@@ -31,9 +31,9 @@ H(m) is the pooled entropy of emitted symbols in nats and routine share the shar
 
 | arm | runs | food/listener/tick [95% CI] | lifetime [95% CI] | CIC nats [ceiling] | CIC p<0.05 | I(m;x_priv) | H(m) | routine symbol share | emit rate | delivery rate | CIC-flag runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| learned_recurrent | 5 | 0.1168 [0.0984, 0.1352] | 125.0 [122.2, 127.8] | 5.36e-06 [1.55] | 2/5 | 0.0177 | 2.38 / 0.23 | 0.0209 | 0.0606 | 2/5 |
+| learned_recurrent | 5 | 0.1168 [0.0984, 0.1352] | 125.0 [122.2, 127.8] | 1.35e-05 [1.55] | 2/5 | 0.012 | 2.38 / 0.23 | 0.1658 | 0.3925 | 2/5 |
 
-H(m) is the pooled entropy of emitted symbols in nats and routine share the share of emissions carried by the single most frequent symbol (§A3.6: CIC = H(m) for a fixed map, so both are reported beside it).
+Every column is the mean over the cell's runs (the experimental unit). food, lifetime, CIC, I(m;x_priv), H(m), routine share, emit rate and delivery rate are per-run values averaged over runs; H(m) is the per-run pooled entropy of emitted symbols in nats and routine share the share of emissions carried by the single most frequent symbol (§A3.6: CIC = H(m) for a fixed map, so both are reported beside it).
 
 ### Interventions on the learned-recurrent arm
 
