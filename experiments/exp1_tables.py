@@ -350,10 +350,10 @@ def main() -> None:
         tag = args.run_id_tag.lstrip("-")
         # a trailing `*` matches a family of numbered tags, e.g. `hp*` selects hp0..hp7, which an
         # exact `-hp-` match cannot because the suffix is part of the field
-        pattern = re.compile("-" + re.escape(tag).replace(r"\*", "[A-Za-z0-9.]*") + "-")
-        runs = [
-            r for r in runs if pattern.search(r["run_id"]) or r["run_id"].endswith(tag)
-        ]
+        pattern = re.compile(
+            "-" + re.escape(tag).replace(r"\*", "[A-Za-z0-9.\-]*") + "(?=-|$)"
+        )
+        runs = [r for r in runs if pattern.search(r["run_id"])]
     arms = [a for a in ARM_ORDER if any(r["arm"] == a for r in runs)]
     tasks = sorted({task_of(r["run_id"]) for r in runs})
     lines = [

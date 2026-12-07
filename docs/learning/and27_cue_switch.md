@@ -44,52 +44,7 @@ gap between the two strategies is a property of the task rather than of a script
 
 ## Learning check
 
-`c_ff_ppo` and `d_gru_ppo`, `cue_memory_switch`, D = 16, 240 updates, 32 worlds, seeds 1000-1004
-(run tag `AND27-switch-u240`), scored with the cue-split analysis against the **second** cue, the
-one that decides the episode:
-
-| arm | train success (95 % bootstrap over 5 runs) | held-out | per-run train |
-|---|---|---|---|
-| `c_ff_ppo` (feedforward) | 0.538 [0.281, 0.681] | 0.506 | 0.688, 0.031, 0.656, 0.625, 0.688 |
-| `d_gru_ppo` (recurrent) | **0.712 [0.669, 0.744]** | 0.681 | 0.750, 0.719, 0.750, 0.625, 0.719 |
-| scripted cue-follower | 1.000 | — | — |
-| scripted blind commit | 0.345 | — | — |
-
-Paired GRU-minus-feedforward: **+0.175 per run, 95 % bootstrap [0.025, 0.431]** — the recurrent arm
-is ahead on four of five seeds.
-
-Both arms clear the blind-commit ceiling by a wide margin (feedforward +0.19, recurrent +0.37 over
-the 0.345 a scripted commit scores on the same episode set), so **PPO does condition on the cue when
-not conditioning is clearly worse** — the question this gate was built to ask. Neither arm comes
-close to the cue-following ceiling of 1.000, so conditioning is partial: the recurrent arm averages
-roughly two-thirds of what a two-line script achieves with the same information.
-
-The per-cue stratum rates are less informative than they look and are not evidence of commit
-behaviour here: the centre site is 4 moves from the start and the two corner sites 5, so a
-cue-following arm scores more often when the second cue names the centre. The comparable statistics
-are the overall rates against scripted policies scored on the identical episodes.
-
-
-## What it means
-
-On the `cue_memory` family, a cue-blind commitment is optimal-adjacent (expected 0.5) and every
-learned arm found it, so no memory claim could be made. With the switch gate, non-conditioning is
-worth 0.345 and cue-following 1.000, and now the arms move: to 0.71 (recurrent) and 0.54
-(feedforward). The task change converted an ambiguous null into a measurable difference, and the
-recurrent advantage is the first contrast in this experiment that points at the thing the ladder was
-supposed to measure.
-
-Two things stay open, both named rather than pursued:
-
-* **The residual gap to 1.000.** Neither arm is at the scripted ceiling, so there is headroom that
-  is not about whether the cue is used but about how reliably it is used after the switch. The next
-  lever is exploration-side (entropy, initialisation, population-based search over seeds), not more
-  budget — at 240 updates the arms already read the cue in four or five of five seeds.
-* **The corner/centre travel asymmetry.** It is why stratum-level rates differ, and a symmetric
-  layout (equidistant sites) is the cleaner design if this preset is promoted to a confirmatory
-  cell.
-
-Also note what this does *not* show: it is one budget (240 updates), one delay, five seeds per arm,
-and a single episode design. It is evidence that the gate works and that PPO conditions when it has
-to, not a memory measurement at the standard of the confirmatory protocol.
-
+The confirmatory contrast (240 and 960 updates, both arms, equidistant layout, tag
+`AND27-switch2-*`) is written up in `exp1_memory_finding.md`, with the per-cue strata and the
+scripted ceilings above as its reference points. An earlier pilot on an asymmetric layout (tag
+`AND27-switch-u240`) is retained in the tree for the record and is not cited.
