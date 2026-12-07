@@ -69,11 +69,14 @@ comparable:
 | 960 | feedforward | 0.337 | 0.800 | 0.427 |
 | 960 | recurrent | 0.673 | 1.000 | 0.854 |
 
-Both arms do best on the centre site and worst on the left corner at every budget. The sites are
-equidistant in *moves*, so this residual is not travel distance; the most likely source is the
-observation window (the agent sees a 5x5 box, so the first cue is visible at spawn for the centre
-site but the corner sites sit at the edge of view), which makes the far columns harder to read, not
-farther to reach. It is a named limitation, not a correction applied after the fact.
+Both arms do best when the second cue names the centre site and worst on a corner, at every
+budget, and the reason is redirect cost rather than observation: the agent has already walked
+towards the first cue by the time the second appears, and a corner-to-corner redirect costs 8 of the
+15 post-switch ticks while a redirect into the centre site costs 4. This gradient is identical for
+both arms — same layout, same seeds, same observation construction (measured: the cue is inside the
+agent's 11x11 window at spawn for all three sites, so nothing is clipped) — so it can lower the
+success an arm achieves on corner-cued episodes but cannot manufacture a difference between the
+arms. It compresses both, and the recurrent arm still separates.
 
 ## What this settles
 

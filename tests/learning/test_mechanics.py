@@ -274,7 +274,7 @@ def test_cue_memory_switch_moves_the_cue_and_the_food():
     env = make_env("cue_memory_switch")
     reset, step, refresh = jitted(env)
     s, obs, _ = reset(jax.random.key(3))
-    sites = [[0, 0], [0, 5], [0, 10]]
+    sites = [[0, 1], [0, 5], [0, 9]]
     s, obs = refresh(
         s.replace(
             cue_site=jnp.int32(0),
@@ -282,20 +282,20 @@ def test_cue_memory_switch_moves_the_cue_and_the_food():
             food=jnp.zeros_like(s.food),
         )
     )
-    s, obs = refresh(s.replace(food=s.food.at[0, 0].set(1)))
-    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 0]]
+    s, obs = refresh(s.replace(food=s.food.at[0, 1].set(1)))
+    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 1]]
     assert np.asarray(s.pos[0]).tolist() == [4, 5]
 
     for t in range(cfg.cue_switch_tick):
         cue = np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist()
-        assert cue == ([[1, 0]] if t == 0 else []), t
+        assert cue == ([[1, 1]] if t == 0 else []), t
         assert bool(obs.action_mask.action_type[0, AT.MOVE]) == (t >= cfg.cue_delay), t
-        assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 0]], t
+        assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 1]], t
         s, obs, _ = step(s, action(1), jax.random.key(t))
 
-    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 10]]
-    assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 10]]
-    assert sites[int(s.cue_site2)] == [0, 10]
+    assert np.argwhere(np.asarray(obs.spatial_grid[0, ..., CH_CUE]) > 0).tolist() == [[1, 9]]
+    assert np.argwhere(np.asarray(s.food) > 0).tolist() == [[0, 9]]
+    assert sites[int(s.cue_site2)] == [0, 9]
 
 
 def test_cue_sites_are_distinct_and_within_the_grid():
